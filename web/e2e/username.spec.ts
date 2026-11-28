@@ -15,7 +15,7 @@ test('profile: change your username, then sign in with it; a taken one is refuse
   const fresh = uniq('renamed');
   await field.fill(fresh);
   await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Saved')).toBeVisible();
+  await expect(page.getByText('Saved.', { exact: true }).last()).toBeVisible();
   const again = await world.signIn(fresh, u.password);
   expect((await again.get<{ username: string }>('/me')).username).toBe(fresh);
 });
