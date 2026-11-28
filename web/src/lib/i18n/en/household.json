@@ -204,5 +204,6 @@
   "welcome.alreadyThere": "Already there",
   "areas.newPlaceholder": "New area, e.g. Garage",
   "household.nameYou": "{name} (you)",
-  "household.removeFor": "Remove {name}"
+  "household.removeFor": "Remove {name}",
+  "webhook.reviewOff": "Switched off because {name}, who made it, is no longer an owner. Turn it on again if the household still needs it, or delete it."
 }

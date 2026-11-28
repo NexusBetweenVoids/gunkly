@@ -18,6 +18,8 @@
     events: string[];
     active: boolean;
     autoDisabled: boolean;
+    createdBy?: string;
+    needsReview?: boolean;
     failures: number;
     lastSuccessAt?: string;
     secret?: string;
@@ -167,7 +169,9 @@ printf '%s.%s' "$ts" "$body" | openssl dgst -sha256 -hmac "$secret"`;
             {#if !h.active}<span class="badge">{t('webhook.off')}</span>{/if}
             <br /><span class="muted">{h.host} &middot; {h.events.map(eventLabel).join(', ')}</span>
             {#if h.lastSuccessAt}<br /><span class="muted">{t('webhook.lastOk', { date: fmtTime(h.lastSuccessAt) })}</span>{/if}
-            {#if h.autoDisabled && !h.active}<br /><span class="error-text">{t('webhook.autoOff')}</span>{/if}
+            {#if h.needsReview}<br /><span class="error-text">{t('webhook.reviewOff', { name: h.createdBy || t('channels.someone') })}</span>
+            {:else if h.autoDisabled && !h.active}<br /><span class="error-text">{t('webhook.autoOff')}</span>
+            {:else if h.createdBy}<br /><span class="muted">{t('channels.addedBy', { name: h.createdBy })}</span>{/if}
           </span>
           <span class="row">
             <Button variant="quiet" disabled={!h.active} onclick={() => test(h)}>{t('webhook.test')}</Button>

@@ -213,7 +213,7 @@ func pickOwner(c OwnerChoice, chosen string, auto bool) (string, error) {
 // delete it, hand over ownership, or just remove the membership with its
 // per-household data. It reports what happened; needs is set (and nothing
 // changed) when a successor is missing.
-func (t *tx) applyLeave(ctx context.Context, h HouseholdRef, userID, chosen string, auto bool) (deleted bool, newOwner string, needs *OwnerChoice, err error) {
+func (t *tx) applyLeave(ctx context.Context, h HouseholdRef, userID, chosen string, auto bool, now int64) (deleted bool, newOwner string, needs *OwnerChoice, err error) {
 	ms, err := t.householdMembers(ctx, h.ID)
 	if err != nil {
 		return false, "", nil, err
@@ -236,6 +236,9 @@ func (t *tx) applyLeave(ctx context.Context, h HouseholdRef, userID, chosen stri
 		}
 	}
 	if err = t.execOne(ctx, "DELETE FROM memberships WHERE household_id = ? AND user_id = ?", h.ID, userID); err != nil {
+		return false, "", nil, err
+	}
+	if err = t.departed(ctx, h.ID, userID, "", now); err != nil {
 		return false, "", nil, err
 	}
 	if err = t.leaveRotations(ctx, h.ID, userID); err != nil {
@@ -284,7 +287,7 @@ func (s *Store) LeaveHousehold(ctx context.Context, a Actor, householdID string,
 		if kind, _ := leaveInfo(ms, a.UserID); kind == leaveDelete && !o.ConfirmDelete {
 			return ErrConflict
 		}
-		deleted, newOwner, needs, err := t.applyLeave(ctx, h, a.UserID, o.NewOwner, false)
+		deleted, newOwner, needs, err := t.applyLeave(ctx, h, a.UserID, o.NewOwner, false, s.nowMS())
 		switch {
 		case err != nil:
 			return err
@@ -384,7 +387,7 @@ func (s *Store) DeleteAccount(ctx context.Context, userID string, o AccountDelet
 					return notFound(err)
 				}
 			}
-			deleted, newOwner, needs, err := t.applyLeave(ctx, h, userID, o.NewOwners[h.ID], o.AutoTransfer)
+			deleted, newOwner, needs, err := t.applyLeave(ctx, h, userID, o.NewOwners[h.ID], o.AutoTransfer, s.nowMS())
 			switch {
 			case err != nil:
 				return err

@@ -54,5 +54,11 @@
   "svc.telegram.step3": "Voer hieronder het token en de chat in. Hoe je het numerieke chat-ID van een groep vindt, staat in de volledige handleiding.",
   "svc.pushover.step1": "Log in op pushover.net en kopieer je User Key bovenaan de pagina.",
   "svc.pushover.step2": "Maak onder Your Applications er een aan (bijvoorbeeld \"Gunkly\") en kopieer het API-token.",
-  "svc.pushbullet.step1": "Open op pushbullet.com Settings, Account en klik op Create Access Token. Kopieer het en plak het hieronder."
+  "svc.pushbullet.step1": "Open op pushbullet.com Settings, Account en klik op Create Access Token. Kopieer het en plak het hieronder.",
+  "channels.paused": "Gepauzeerd",
+  "channels.pausedWhy": "{name} heeft dit toegevoegd en zit niet meer in het huishouden, dus er wordt niets verstuurd. Zet het weer aan of verwijder het.",
+  "channels.someone": "Iemand",
+  "channels.addedBy": "Toegevoegd door {name}",
+  "channels.resume": "Weer aanzetten",
+  "channels.resumeFor": "{label} weer aanzetten"
 }

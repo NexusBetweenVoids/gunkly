@@ -26,6 +26,12 @@ type Channel struct {
 	Hint        string // masked URL ("…abcd"); the URL itself is never returned
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	// Household channels: who added it (display name, "" if unknown or
+	// deleted), and NeedsReview when that person left the household or lost
+	// the member role: the channel is paused until an owner or member turns
+	// it back on (ChannelUpdate.Resume) or deletes it.
+	AddedBy     string
+	NeedsReview bool
 }
 
 // NewChannel is a validated, sealed channel (see notify.Prepare): the ID is
@@ -46,6 +52,9 @@ type ChannelUpdate struct {
 	Service    string
 	Ciphertext string
 	Hint       string // set with Ciphertext
+	// Resume turns a channel paused for review back on; the actor becomes the
+	// person who added it.
+	Resume bool
 }
 
 func (in *NewChannel) validate() bool {
@@ -64,12 +73,13 @@ func (u *ChannelUpdate) validate() bool {
 	return (u.Service == "") == (u.Ciphertext == "")
 }
 
-const channelCols = `id, scope, COALESCE(user_id, ''), COALESCE(household_id, ''), service, label, url_hint, created_at, updated_at`
+const channelCols = `id, scope, COALESCE(user_id, ''), COALESCE(household_id, ''), service, label, url_hint, created_at, updated_at,
+	COALESCE((SELECT u.display_name FROM users u WHERE u.id = notification_channels.created_by), ''), review_at IS NOT NULL`
 
 func scanChannel(row interface{ Scan(...any) error }) (Channel, error) {
 	var c Channel
 	var created, updated int64
-	if err := row.Scan(&c.ID, &c.Scope, &c.UserID, &c.HouseholdID, &c.Service, &c.Label, &c.Hint, &created, &updated); err != nil {
+	if err := row.Scan(&c.ID, &c.Scope, &c.UserID, &c.HouseholdID, &c.Service, &c.Label, &c.Hint, &created, &updated, &c.AddedBy, &c.NeedsReview); err != nil {
 		return Channel{}, notFound(err)
 	}
 	c.CreatedAt, c.UpdatedAt = time.UnixMilli(created).UTC(), time.UnixMilli(updated).UTC()
@@ -93,10 +103,14 @@ func (t *tx) channels(ctx context.Context, where string, args ...any) ([]Channel
 	return out, rows.Err()
 }
 
-func (t *tx) insertChannel(ctx context.Context, scope, owner string, in NewChannel, now int64) (Channel, error) {
+func (t *tx) insertChannel(ctx context.Context, scope, owner, createdBy string, in NewChannel, now int64) (Channel, error) {
 	col := "user_id"
 	if scope == ChannelScopeHousehold {
 		col = "household_id"
+	}
+	var by any
+	if createdBy != "" {
+		by = createdBy
 	}
 	var n int
 	if err := t.queryRow(ctx, "SELECT count(*) FROM notification_channels WHERE "+col+" = ?", owner).Scan(&n); err != nil {
@@ -105,8 +119,8 @@ func (t *tx) insertChannel(ctx context.Context, scope, owner string, in NewChann
 	if n >= in.Max {
 		return Channel{}, ErrLimit
 	}
-	_, err := t.exec(ctx, `INSERT INTO notification_channels (id, scope, `+col+`, service, url_ciphertext, label, url_hint, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, scope, owner, in.Service, in.Ciphertext, in.Label, in.Hint, now, now)
+	_, err := t.exec(ctx, `INSERT INTO notification_channels (id, scope, `+col+`, service, url_ciphertext, label, url_hint, created_at, updated_at, created_by)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, scope, owner, in.Service, in.Ciphertext, in.Label, in.Hint, now, now, by)
 	if err != nil {
 		return Channel{}, notFoundFK(conflict(err))
 	}
@@ -125,7 +139,7 @@ func (s *Store) CreateUserChannel(ctx context.Context, a Actor, in NewChannel) (
 			return err
 		}
 		var err error
-		c, err = t.insertChannel(ctx, ChannelScopeUser, a.UserID, in, s.nowMS())
+		c, err = t.insertChannel(ctx, ChannelScopeUser, a.UserID, "", in, s.nowMS())
 		return err
 	})
 	return c, err
@@ -141,7 +155,7 @@ func (s *Store) CreateHouseholdChannel(ctx context.Context, a Actor, householdID
 	var c Channel
 	err := s.manage(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error { // household lock: the limit holds under concurrency
 		var err error
-		c, err = t.insertChannel(ctx, ChannelScopeHousehold, householdID, in, s.nowMS())
+		c, err = t.insertChannel(ctx, ChannelScopeHousehold, householdID, a.UserID, in, s.nowMS())
 		return err
 	})
 	return c, err
@@ -173,8 +187,12 @@ func (s *Store) ListHouseholdChannels(ctx context.Context, a Actor, householdID 
 	return out, err
 }
 
-func (t *tx) updateChannel(ctx context.Context, where string, owner, channelID string, u ChannelUpdate, now int64) (Channel, error) {
+func (t *tx) updateChannel(ctx context.Context, where string, owner, channelID, actor string, u ChannelUpdate, now int64) (Channel, error) {
 	set, args := "updated_at = ?", []any{now}
+	if u.Resume {
+		set += ", review_at = NULL, created_by = ?"
+		args = append(args, actor)
+	}
 	if u.Label != nil {
 		set += ", label = ?"
 		args = append(args, *u.Label)
@@ -198,7 +216,8 @@ func (s *Store) UpdateUserChannel(ctx context.Context, a Actor, channelID string
 	var c Channel
 	err := s.inTx(ctx, true, func(t *tx) error {
 		var err error
-		c, err = t.updateChannel(ctx, "scope = 'user' AND user_id = ?", a.UserID, channelID, u, s.nowMS())
+		u.Resume = false // personal channels are never paused for review
+		c, err = t.updateChannel(ctx, "scope = 'user' AND user_id = ?", a.UserID, channelID, a.UserID, u, s.nowMS())
 		return err
 	})
 	return c, err
@@ -213,7 +232,7 @@ func (s *Store) UpdateHouseholdChannel(ctx context.Context, a Actor, householdID
 	var c Channel
 	err := s.write(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
 		var err error
-		if c, err = t.updateChannel(ctx, "scope = 'household' AND household_id = ?", householdID, channelID, u, s.nowMS()); err != nil {
+		if c, err = t.updateChannel(ctx, "scope = 'household' AND household_id = ?", householdID, channelID, a.UserID, u, s.nowMS()); err != nil {
 			return err
 		}
 		_, err = t.exec(ctx, "DELETE FROM mark_done_tokens WHERE channel_id = ?", channelID)

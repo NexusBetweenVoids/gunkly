@@ -54,5 +54,11 @@
   "svc.telegram.step3": "Saisis le jeton et la discussion ci-dessous. Pour trouver l’ID numérique d’un groupe, consulte le guide complet.",
   "svc.pushover.step1": "Connecte-toi sur pushover.net et copie ta clé utilisateur en haut de la page.",
   "svc.pushover.step2": "Sous Your Applications, crées-en une (par exemple « Gunkly ») et copie son jeton d’API.",
-  "svc.pushbullet.step1": "Sur pushbullet.com, ouvre Settings, Account et appuie sur Create Access Token. Copie-le et colle-le ci-dessous."
+  "svc.pushbullet.step1": "Sur pushbullet.com, ouvre Settings, Account et appuie sur Create Access Token. Copie-le et colle-le ci-dessous.",
+  "channels.paused": "En pause",
+  "channels.pausedWhy": "{name}, qui l’a ajouté, ne fait plus partie du foyer : rien n’est envoyé. Réactive-le ou supprime-le.",
+  "channels.someone": "Quelqu’un",
+  "channels.addedBy": "Ajouté par {name}",
+  "channels.resume": "Réactiver",
+  "channels.resumeFor": "Réactiver {label}"
 }

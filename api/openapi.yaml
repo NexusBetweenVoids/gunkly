@@ -2035,6 +2035,8 @@ components:
         hint: {type: string, description: Masked tail of the URL}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        addedBy: {type: string, description: "Household channels: display name of the person who added it (omitted if unknown)"}
+        needsReview: {type: boolean, description: "Household channels: paused because the person who added it left the household or became a guest; it sends nothing and its mark-done links stop. PATCH with resume true turns it back on (the caller becomes the one who added it)."}
     ChannelInput:
       type: object
       required: [url]
@@ -2046,6 +2048,7 @@ components:
       properties:
         url: {type: string, description: Write-only; replaces the URL}
         label: {type: string}
+        resume: {type: boolean, description: "Household channels: turn a channel paused for review (needsReview) back on"}
     Delivery:
       type: object
       properties:
@@ -2079,6 +2082,8 @@ components:
         lastSuccessAt: {type: string, format: date-time}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+        createdBy: {type: string, description: Display name of the owner who made it (omitted if unknown)}
+        needsReview: {type: boolean, description: "Switched off because the owner who made it left or is no longer an owner; turning it on (active true) clears this and makes the caller its owner"}
     WebhookCreated:
       allOf:
         - {$ref: "#/components/schemas/Webhook"}

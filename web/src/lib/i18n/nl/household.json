@@ -204,5 +204,6 @@
   "welcome.alreadyThere": "Al aanwezig",
   "areas.newPlaceholder": "Nieuwe ruimte, bijv. Garage",
   "household.nameYou": "{name} (jij)",
-  "household.removeFor": "{name} verwijderen"
+  "household.removeFor": "{name} verwijderen",
+  "webhook.reviewOff": "Uitgezet omdat {name}, die hem heeft gemaakt, geen eigenaar meer is. Zet hem weer aan als het huishouden hem nog nodig heeft, of verwijder hem."
 }

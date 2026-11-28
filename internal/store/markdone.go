@@ -172,7 +172,7 @@ func (t *tx) checkMarkDone(ctx context.Context, r mdRow, now int64) (mdChore, er
 		}
 	} else {
 		var n int
-		if err := t.queryRow(ctx, "SELECT count(*) FROM notification_channels WHERE id = ? AND scope = 'household' AND household_id = ?",
+		if err := t.queryRow(ctx, "SELECT count(*) FROM notification_channels WHERE id = ? AND scope = 'household' AND household_id = ? AND review_at IS NULL",
 			r.channelID, hid).Scan(&n); err != nil {
 			return mdChore{}, err
 		}

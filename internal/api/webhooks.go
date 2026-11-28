@@ -47,6 +47,8 @@ type webhookView struct {
 	LastSuccessAt  time.Time `json:"lastSuccessAt,omitzero"`
 	CreatedAt      time.Time `json:"createdAt"`
 	UpdatedAt      time.Time `json:"updatedAt"`
+	CreatedBy      string    `json:"createdBy,omitempty"`   // display name of the owner who made it
+	NeedsReview    bool      `json:"needsReview,omitempty"` // switched off because that owner left or was demoted
 }
 
 type webhookCreated struct {
@@ -57,7 +59,7 @@ type webhookCreated struct {
 func viewWebhook(w store.Webhook) webhookView {
 	return webhookView{ID: w.ID, Host: w.URLHint, Description: w.Description, Events: w.Events, Active: w.Active,
 		AutoDisabled: !w.AutoDisabledAt.IsZero(), Failures: w.Failures, AutoDisabledAt: w.AutoDisabledAt, LastSuccessAt: w.LastSuccessAt,
-		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt}
+		CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt, CreatedBy: w.CreatedBy, NeedsReview: w.NeedsReview}
 }
 
 // webhookError maps validation errors to API errors; none carries the URL.

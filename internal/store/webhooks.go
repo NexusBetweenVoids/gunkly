@@ -97,6 +97,11 @@ type Webhook struct {
 	LastSuccessAt  time.Time
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	// CreatedBy is the display name of the owner who made it ("" if unknown
+	// or deleted). NeedsReview: that person stopped being an owner, so the
+	// webhook was switched off until an owner turns it back on or deletes it.
+	CreatedBy   string
+	NeedsReview bool
 }
 
 // NewWebhook is a validated, sealed webhook (see webhook.Prepare): the ID is
@@ -122,7 +127,8 @@ type WebhookUpdate struct {
 	SecretCiphertext string // a rotated secret
 }
 
-const webhookCols = `id, household_id, description, url_hint, events, active, failures, auto_disabled_at, last_success_at, created_at, updated_at`
+const webhookCols = `id, household_id, description, url_hint, events, active, failures, auto_disabled_at, last_success_at, created_at, updated_at,
+	COALESCE((SELECT u.display_name FROM users u WHERE u.id = webhooks.created_by), ''), review_at IS NOT NULL`
 
 func scanWebhook(row interface{ Scan(...any) error }) (Webhook, error) {
 	var w Webhook
@@ -130,7 +136,7 @@ func scanWebhook(row interface{ Scan(...any) error }) (Webhook, error) {
 	var disabled, success sql.NullInt64
 	var created, updated int64
 	if err := row.Scan(&w.ID, &w.HouseholdID, &w.Description, &w.URLHint, &events, &w.Active, &w.Failures,
-		&disabled, &success, &created, &updated); err != nil {
+		&disabled, &success, &created, &updated, &w.CreatedBy, &w.NeedsReview); err != nil {
 		return Webhook{}, notFound(err)
 	}
 	if err := json.Unmarshal([]byte(events), &w.Events); err != nil {
@@ -285,8 +291,10 @@ func (s *Store) UpdateWebhook(ctx context.Context, a Actor, householdID, id stri
 		}
 		if err == nil && u.Active != nil {
 			if *u.Active {
-				err = t.execOne(ctx, `UPDATE webhooks SET active = TRUE, failures = 0, auto_disabled_at = NULL, updated_at = ?
-					WHERE id = ? AND household_id = ?`, now, id, householdID)
+				// Turning it back on after a review makes the actor responsible for it.
+				err = t.execOne(ctx, `UPDATE webhooks SET active = TRUE, failures = 0, auto_disabled_at = NULL, updated_at = ?,
+					created_by = CASE WHEN review_at IS NULL THEN created_by ELSE ? END, review_at = NULL
+					WHERE id = ? AND household_id = ?`, now, a.UserID, id, householdID)
 			} else {
 				err = set("active", false)
 			}

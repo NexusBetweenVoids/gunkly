@@ -212,5 +212,6 @@
   "welcome.alreadyThere": "Déjà présent",
   "areas.newPlaceholder": "Nouvelle zone, p. ex. Garage",
   "household.nameYou": "{name} (toi)",
-  "household.removeFor": "Retirer {name}"
+  "household.removeFor": "Retirer {name}",
+  "webhook.reviewOff": "Désactivé car {name}, qui l’a créé, n’est plus propriétaire. Réactive-le si le foyer en a encore besoin, ou supprime-le."
 }

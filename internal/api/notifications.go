@@ -90,10 +90,15 @@ type channelView struct {
 	Hint      string    `json:"hint"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
+	// Household channels only: who added it, and whether it is paused because
+	// that person left the household (resume with {"resume": true}).
+	AddedBy     string `json:"addedBy,omitempty"`
+	NeedsReview bool   `json:"needsReview,omitempty"`
 }
 
 func viewChannel(c store.Channel) channelView {
-	return channelView{ID: c.ID, Scope: c.Scope, Kind: c.Service, Label: c.Label, Hint: c.Hint, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt}
+	return channelView{ID: c.ID, Scope: c.Scope, Kind: c.Service, Label: c.Label, Hint: c.Hint, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		AddedBy: c.AddedBy, NeedsReview: c.NeedsReview}
 }
 
 func viewChannels(cs []store.Channel) []channelView {
@@ -142,8 +147,9 @@ func (s *Server) newChannel(ctx context.Context, r *http.Request, kind limits.Ki
 
 func (s *Server) channelUpdate(ctx context.Context, r *http.Request, channelID string) (store.ChannelUpdate, error) {
 	var in struct {
-		URL   *string `json:"url"`
-		Label *string `json:"label"`
+		URL    *string `json:"url"`
+		Label  *string `json:"label"`
+		Resume bool    `json:"resume"` // household channels paused for review
 	}
 	if err := decode(r, &in); err != nil {
 		return store.ChannelUpdate{}, err
@@ -158,7 +164,7 @@ func (s *Server) channelUpdate(ctx context.Context, r *http.Request, channelID s
 			return store.ChannelUpdate{}, channelURLError(err)
 		}
 	}
-	u.Label = in.Label
+	u.Label, u.Resume = in.Label, in.Resume
 	return u, nil
 }
 

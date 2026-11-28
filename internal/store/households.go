@@ -217,6 +217,9 @@ func (s *Store) ChangeRole(ctx context.Context, a Actor, householdID, userID str
 			role, householdID, userID); err != nil {
 			return err
 		}
+		if err := t.departed(ctx, householdID, userID, role, s.nowMS()); err != nil {
+			return err
+		}
 		if role == RoleGuest {
 			if err := t.leaveRotations(ctx, householdID, userID); err != nil {
 				return err
@@ -225,6 +228,37 @@ func (s *Store) ChangeRole(ctx context.Context, a Actor, householdID, userID str
 		}
 		return nil
 	})
+}
+
+// departed pauses what userID set up for the household now that their role
+// there is role ("" = no longer a member): household channels they added once
+// they are no longer a member or owner (paused for review, with their
+// mark-done links), and webhooks they made and their open invites once they
+// are no longer an owner (webhooks switched off for review, invites revoked).
+// Owners then see what needs a decision instead of it quietly carrying on for
+// someone who left (AS-01, AS-02).
+func (t *tx) departed(ctx context.Context, householdID, userID string, role Role, now int64) error {
+	if role == RoleOwner {
+		return nil
+	}
+	if _, err := t.exec(ctx, "UPDATE invites SET revoked_at = ? WHERE household_id = ? AND created_by = ? AND revoked_at IS NULL",
+		now, householdID, userID); err != nil {
+		return err
+	}
+	if _, err := t.exec(ctx, "UPDATE webhooks SET active = FALSE, review_at = ?, updated_at = ? WHERE household_id = ? AND created_by = ? AND review_at IS NULL",
+		now, now, householdID, userID); err != nil {
+		return err
+	}
+	if role == RoleMember {
+		return nil
+	}
+	if _, err := t.exec(ctx, `DELETE FROM mark_done_tokens WHERE channel_id IN (SELECT id FROM notification_channels
+		WHERE scope = 'household' AND household_id = ? AND created_by = ?)`, householdID, userID); err != nil {
+		return err
+	}
+	_, err := t.exec(ctx, "UPDATE notification_channels SET review_at = ?, updated_at = ? WHERE scope = 'household' AND household_id = ? AND created_by = ? AND review_at IS NULL",
+		now, now, householdID, userID)
+	return err
 }
 
 // RemoveMember removes a member. Owners may remove anyone; any member may
@@ -248,6 +282,9 @@ func (s *Store) RemoveMember(ctx context.Context, a Actor, householdID, userID s
 			}
 		}
 		if err := t.execOne(ctx, "DELETE FROM memberships WHERE household_id = ? AND user_id = ?", householdID, userID); err != nil {
+			return err
+		}
+		if err := t.departed(ctx, householdID, userID, "", s.nowMS()); err != nil {
 			return err
 		}
 		if err := t.leaveRotations(ctx, householdID, userID); err != nil {

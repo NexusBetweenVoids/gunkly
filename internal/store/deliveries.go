@@ -158,7 +158,7 @@ func (s *Store) ReminderTargets(ctx context.Context, householdID, choreID string
 			JOIN users u ON u.id = m.user_id AND u.email_reminders = TRUE AND u.email_verified = TRUE AND u.email IS NOT NULL
 			WHERE `+eligible+`
 			UNION ALL
-			SELECT '', id, '', 0, CAST(NULL AS INTEGER), CAST(NULL AS INTEGER), '' FROM notification_channels WHERE scope = 'household' AND household_id = ?
+			SELECT '', id, '', 0, CAST(NULL AS INTEGER), CAST(NULL AS INTEGER), '' FROM notification_channels WHERE scope = 'household' AND household_id = ? AND review_at IS NULL
 			ORDER BY 1, 2, 3, 4`, householdID, choreID, choreID, choreID, turn, turn, householdID, choreID, choreID, choreID, turn, turn,
 			householdID, choreID, choreID, choreID, turn, turn, householdID)
 		if err != nil {

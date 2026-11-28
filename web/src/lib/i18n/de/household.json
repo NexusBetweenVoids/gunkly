@@ -204,5 +204,6 @@
   "welcome.alreadyThere": "Schon vorhanden",
   "areas.newPlaceholder": "Neuer Bereich, z. B. Garage",
   "household.nameYou": "{name} (du)",
-  "household.removeFor": "{name} entfernen"
+  "household.removeFor": "{name} entfernen",
+  "webhook.reviewOff": "Ausgeschaltet: {name} hat ihn erstellt und ist kein Eigentümer mehr. Schalte ihn wieder ein, wenn der Haushalt ihn noch braucht, oder lösche ihn."
 }

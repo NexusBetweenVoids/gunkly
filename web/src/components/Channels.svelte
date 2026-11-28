@@ -109,6 +109,17 @@
     }
   }
 
+  // A household channel paused because the person who added it left.
+  async function resume(c: Channel): Promise<void> {
+    err = '';
+    try {
+      await api('PATCH', `${base}/${c.id}`, { resume: true });
+      await load();
+    } catch (x) {
+      err = failure(x).message;
+    }
+  }
+
   async function remove(): Promise<void> {
     try {
       await api('DELETE', `${base}/${deleting!.id}`);
@@ -134,8 +145,15 @@
     <ul class="list">
       {#each items as c (c.id)}
         <li>
-          <span><strong>{c.label || serviceName(c.kind)}</strong> <span class="badge">{serviceName(c.kind)}</span><br /><span class="muted mono">{c.hint}</span></span>
+          <span>
+            <strong>{c.label || serviceName(c.kind)}</strong> <span class="badge">{serviceName(c.kind)}</span>
+            {#if c.needsReview}<span class="badge">{t('channels.paused')}</span>{/if}
+            <br /><span class="muted mono">{c.hint}</span>
+            {#if c.needsReview}<br /><span class="error-text">{t('channels.pausedWhy', { name: c.addedBy || t('channels.someone') })}</span>
+            {:else if c.addedBy}<br /><span class="muted">{t('channels.addedBy', { name: c.addedBy })}</span>{/if}
+          </span>
           <span class="row">
+            {#if c.needsReview}<Button variant="quiet" aria-label={t('channels.resumeFor', { label: c.label || c.kind })} onclick={() => resume(c)}>{t('channels.resume')}</Button>{/if}
             <Button variant="quiet" aria-label={t('channels.testFor', { label: c.label || c.kind })} onclick={() => test(c)}>{t('channels.test')}</Button>
             <Button variant="quiet" aria-label={t('channels.editFor', { label: c.label || c.kind })} onclick={() => open(c)}>{t('channels.edit')}</Button>
             <Button variant="danger" aria-label={t('channels.deleteFor', { label: c.label || c.kind })} onclick={() => (deleting = c)}>{t('common.delete')}</Button>

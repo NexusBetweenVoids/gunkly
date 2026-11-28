@@ -80,7 +80,7 @@ export type Completion = {
   revertedAt: string | null;
 };
 export type Reminder = { kind: 'before' | 'on' | 'overdue'; days: number; minute: number };
-export type Channel = { id: string; kind: string; label: string; hint: string };
+export type Channel = { id: string; kind: string; label: string; hint: string; addedBy?: string; needsReview?: boolean };
 export type Delivery = {
   id: string;
   type: string;
