@@ -267,7 +267,7 @@ func TestClientIPForwardedSpoofIgnored(t *testing.T) {
 	limited := 0
 	for i := 0; i < 20; i++ {
 		c.h["Forwarded"] = "for=198.51.100." + strconv.Itoa(i+1)
-		resp := c.raw("POST", "/api/v1/session", map[string]string{"login": "x" + strconv.Itoa(i), "password": "p"}, c.cookie(csrfCookie))
+		resp := c.raw("POST", "/api/v1/session", map[string]string{"login": "x" + strconv.Itoa(i), "password": "p"}, c.cookie(csrfCookieBase))
 		resp.Body.Close()
 		if resp.StatusCode == http.StatusTooManyRequests {
 			limited++

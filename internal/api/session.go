@@ -14,9 +14,37 @@ import (
 )
 
 const (
-	sessionCookie = "gunkly_session" // HttpOnly; random token, DB keeps its hash
-	csrfCookie    = "gunkly_csrf"    // readable by the SPA, echoed in X-CSRF-Token
+	sessionCookieBase = "gunkly_session" // HttpOnly; random token, DB keeps its hash
+	csrfCookieBase    = "gunkly_csrf"    // readable by the SPA, echoed in X-CSRF-Token
 )
+
+// cookieName adds the __Host- prefix where the browser can enforce it: an
+// https instance served at the root path. The prefix makes the browser refuse
+// the cookie unless it was set by this exact host, over https, for Path=/,
+// so a sibling subdomain cannot plant or overwrite it (BB-03). Sub-path
+// hosting and plain http keep the unprefixed names.
+func (s *Server) cookieName(base string) string {
+	if s.secure && s.prefix == "" {
+		return "__Host-" + base
+	}
+	return base
+}
+
+// clearLegacyCookies expires the unprefixed cookies of earlier versions once
+// the prefixed ones are in use, so a browser does not carry both.
+func (s *Server) clearLegacyCookies(w http.ResponseWriter, r *http.Request) {
+	if s.sessionCookie() == sessionCookieBase {
+		return
+	}
+	for _, n := range []string{sessionCookieBase, csrfCookieBase} {
+		if _, err := r.Cookie(n); err == nil {
+			s.clearCookie(w, n)
+		}
+	}
+}
+
+func (s *Server) sessionCookie() string { return s.cookieName(sessionCookieBase) }
+func (s *Server) csrfCookie() string    { return s.cookieName(csrfCookieBase) }
 
 func (s *Server) cookie(name, value string, httpOnly bool, expires time.Time) *http.Cookie {
 	//nolint:gosec // G124: Secure follows BASE_URL scheme; the CSRF cookie must be readable by the SPA
@@ -25,13 +53,13 @@ func (s *Server) cookie(name, value string, httpOnly bool, expires time.Time) *h
 }
 
 func (s *Server) clearCookies(w http.ResponseWriter) {
-	for _, n := range []string{sessionCookie, csrfCookie} {
+	for _, n := range []string{s.sessionCookie(), s.csrfCookie()} {
 		s.clearCookie(w, n)
 	}
 }
 
 func (s *Server) clearCookie(w http.ResponseWriter, name string) {
-	c := s.cookie(name, "", name == sessionCookie, time.Time{}) //nolint:gosec // G124: see cookie
+	c := s.cookie(name, "", name == s.sessionCookie() || name == sessionCookieBase, time.Time{}) //nolint:gosec // G124: see cookie
 	c.MaxAge = -1
 	http.SetCookie(w, c)
 }
@@ -39,11 +67,12 @@ func (s *Server) clearCookie(w http.ResponseWriter, name string) {
 // ensureCSRF returns the request's CSRF cookie value, setting a new one if
 // missing.
 func (s *Server) ensureCSRF(w http.ResponseWriter, r *http.Request) string {
-	if c, err := r.Cookie(csrfCookie); err == nil && len(c.Value) >= 32 {
+	if c, err := r.Cookie(s.csrfCookie()); err == nil && len(c.Value) >= 32 {
 		return c.Value
 	}
 	v := ids.Token()
-	http.SetCookie(w, s.cookie(csrfCookie, v, false, time.Time{}))
+	http.SetCookie(w, s.cookie(s.csrfCookie(), v, false, time.Time{}))
+	s.clearLegacyCookies(w, r)
 	return v
 }
 
@@ -93,7 +122,7 @@ func (s *Server) sessionExpired(ss store.Session, now time.Time) bool {
 // and GET /session has already handed its value out in this same response
 // (deleting it there left the sign-in page without a token).
 func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (store.Session, store.User, bool) {
-	c, err := r.Cookie(sessionCookie)
+	c, err := r.Cookie(s.sessionCookie())
 	if err != nil || c.Value == "" || len(c.Value) > 128 {
 		return store.Session{}, store.User{}, false
 	}
@@ -103,13 +132,13 @@ func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (store.Ses
 		if !errors.Is(err, store.ErrNotFound) {
 			s.log.Error("session lookup", "err", err)
 		}
-		s.clearCookie(w, sessionCookie)
+		s.clearCookie(w, s.sessionCookie())
 		return store.Session{}, store.User{}, false
 	}
 	now := s.now()
 	if s.sessionExpired(ss, now) {
 		_ = s.st.DeleteSession(ctx, ss.UserID, ss.ID)
-		s.clearCookie(w, sessionCookie)
+		s.clearCookie(w, s.sessionCookie())
 		return store.Session{}, store.User{}, false
 	}
 	if now.Sub(ss.LastSeenAt) > sessionTouchEvery {
@@ -149,8 +178,9 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request, c *call, u 
 	csrf := ids.Token() // rotate on sign-in
 	_, abs := s.sessionLifetimes()
 	cookieEnd := ss.CreatedAt.Add(abs)
-	http.SetCookie(w, s.cookie(sessionCookie, token, true, cookieEnd))
-	http.SetCookie(w, s.cookie(csrfCookie, csrf, false, cookieEnd))
+	http.SetCookie(w, s.cookie(s.sessionCookie(), token, true, cookieEnd))
+	http.SetCookie(w, s.cookie(s.csrfCookie(), csrf, false, cookieEnd))
+	s.clearLegacyCookies(w, r)
 	c.user, c.sess = u, ss
 	return csrf, nil
 }

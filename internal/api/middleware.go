@@ -123,7 +123,7 @@ func (s *Server) csrfOK(r *http.Request) bool {
 	if o := r.Header.Get("Origin"); o != "" && !s.sameOrigin(o, r) {
 		return false
 	}
-	c, err := r.Cookie(csrfCookie)
+	c, err := r.Cookie(s.csrfCookie())
 	if err != nil || len(c.Value) < 32 {
 		return false
 	}
@@ -140,7 +140,7 @@ func (s *Server) csrfError(r *http.Request) error {
 		return errCSRF
 	}
 	used := r.Header.Get("Origin")
-	_, noCookie := r.Cookie(csrfCookie)
+	_, noCookie := r.Cookie(s.csrfCookie())
 	switch {
 	case used != "" && used != "null" && !strings.EqualFold(used, s.origin):
 	case noCookie != nil && strings.HasPrefix(s.baseURL, "https://") && r.TLS == nil && r.Header.Get("X-Forwarded-Proto") != "https":
@@ -187,7 +187,7 @@ func (s *Server) formCSRFOK(r *http.Request) bool {
 	if !s.tokenRequestOK(r) {
 		return false
 	}
-	c, err := r.Cookie(csrfCookie)
+	c, err := r.Cookie(s.csrfCookie())
 	if err != nil || len(c.Value) < 32 {
 		return false
 	}

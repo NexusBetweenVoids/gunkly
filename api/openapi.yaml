@@ -5,7 +5,8 @@ info:
   description: |
     The versioned JSON API under /api/v1. Browser sessions use the gunkly_session
     cookie; state-changing requests also send the gunkly_csrf cookie value in the
-    X-CSRF-Token header. Errors are {"error":{"code":"..."}} with stable codes;
+    X-CSRF-Token header. On an https instance at the root path both names carry the
+    __Host- prefix (__Host-gunkly_session, __Host-gunkly_csrf). Errors are {"error":{"code":"..."}} with stable codes;
     the server never sends user-facing text. Household routes answer 404 to
     non-members (no existence oracle) and 403 when the role is too low
     (guest < member < owner). Breaking changes to /api/v1 are forbidden.

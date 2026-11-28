@@ -23,12 +23,16 @@ export class ApiError extends Error {
   }
 }
 
+// https at the root path: the server names it __Host-gunkly_csrf (the browser
+// then only accepts it from this host); that one wins over a leftover plain one.
 function csrfToken(): string {
+  let plain = '';
   for (const part of document.cookie.split(';')) {
     const [k, ...v] = part.trim().split('=');
-    if (k === CSRF_COOKIE) return decodeURIComponent(v.join('='));
+    if (k === '__Host-' + CSRF_COOKIE) return decodeURIComponent(v.join('='));
+    if (k === CSRF_COOKIE) plain = decodeURIComponent(v.join('='));
   }
-  return '';
+  return plain;
 }
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';

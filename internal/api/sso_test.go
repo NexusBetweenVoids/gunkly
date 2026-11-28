@@ -143,7 +143,7 @@ func (c *client) follow(method, path string, body any) (int, string, http.Header
 	}
 	req, _ := http.NewRequest(method, c.e.ts.URL+path, rb)
 	if method != http.MethodGet {
-		req.Header.Set("X-CSRF-Token", c.cookie(csrfCookie))
+		req.Header.Set("X-CSRF-Token", c.cookie(csrfCookieBase))
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := nc.Do(req)

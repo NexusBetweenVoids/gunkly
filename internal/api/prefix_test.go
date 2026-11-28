@@ -93,7 +93,7 @@ func TestPrefixCookies(t *testing.T) {
 	e.user("a", false)
 	c := e.client()
 	c.h["Origin"] = "http://localhost" // a browser's Origin carries no path
-	resp := c.raw("POST", "/api/v1/session", map[string]string{"login": "a", "password": "password-a"}, c.cookie(csrfCookie))
+	resp := c.raw("POST", "/api/v1/session", map[string]string{"login": "a", "password": "password-a"}, c.cookie(csrfCookieBase))
 	resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatalf("login = %d", resp.StatusCode)
@@ -105,7 +105,7 @@ func TestPrefixCookies(t *testing.T) {
 			t.Errorf("cookie %s path %q, want /sub", ck.Name, ck.Path)
 		}
 	}
-	if !seen[sessionCookie] {
+	if !seen[sessionCookieBase] {
 		t.Errorf("no session cookie in %v", resp.Cookies())
 	}
 	if st, _ := c.do("GET", "/api/v1/session", nil); st != 200 {

@@ -62,7 +62,7 @@ type policy struct {
 	// (and never in hosted mode; ADR 0018): otherwise it answers 404 like an
 	// unknown path, before anything else is looked at.
 	sso bool
-	// formCSRF is the CSRF check of an HTML form post: the gunkly_csrf cookie
+	// formCSRF is the CSRF check of an HTML form post: the CSRF cookie (gunkly_csrf, __Host- prefixed on https at the root path)
 	// must equal the hidden "csrf" form field (a form cannot set the header
 	// the SPA uses), plus the cross-site request check. The handler reads the
 	// session cookie itself (public routes only).

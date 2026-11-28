@@ -158,7 +158,7 @@ func (f *oauthFix) nameOf(u *client) string {
 // consentRaw posts the decision as is (no step-up first).
 func (f *oauthFix) consentRaw(t *testing.T, u *client, q url.Values, decision string, hhs []string, extra ...string) (int, *url.URL, string) {
 	t.Helper()
-	form := url.Values{"csrf": {u.cookie(csrfCookie)}, "decision": {decision}, "hh": hhs}
+	form := url.Values{"csrf": {u.cookie(csrfCookieBase)}, "decision": {decision}, "hh": hhs}
 	for k, v := range q {
 		form[k] = v
 	}
@@ -615,7 +615,7 @@ func TestOAuthConsentCSRF(t *testing.T) {
 	_, ch := pkce()
 	post := func(mod func(url.Values), hdr ...string) int {
 		form := authzQuery(cid, ch)
-		form.Set("csrf", f.a.cookie(csrfCookie))
+		form.Set("csrf", f.a.cookie(csrfCookieBase))
 		form.Set("decision", "allow")
 		form["hh"] = []string{f.hA}
 		mod(form)
@@ -648,7 +648,7 @@ func TestOAuthConsentCSRF(t *testing.T) {
 	}
 	anon := f.e.client()
 	form := authzQuery(cid, ch)
-	form.Set("csrf", anon.cookie(csrfCookie))
+	form.Set("csrf", anon.cookie(csrfCookieBase))
 	form.Set("decision", "allow")
 	form["hh"] = []string{f.hA}
 	if st, _, _ := anon.browser("POST", "/oauth/authorize", form); st != 401 {

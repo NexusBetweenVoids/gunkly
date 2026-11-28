@@ -140,12 +140,16 @@ func (e *env) client() *client {
 
 func (c *client) cookie(name string) string {
 	u, _ := url.Parse(c.e.ts.URL)
+	plain := ""
 	for _, k := range c.c.Jar.Cookies(u) {
-		if k.Name == name {
+		switch k.Name {
+		case "__Host-" + name: // https base URL at the root path
 			return k.Value
+		case name:
+			plain = k.Value
 		}
 	}
-	return ""
+	return plain
 }
 
 func (c *client) raw(method, path string, body any, csrf string) *http.Response {
@@ -173,7 +177,7 @@ func (c *client) raw(method, path string, body any, csrf string) *http.Response 
 // decoded JSON body (nil if none).
 func (c *client) do(method, path string, body any) (int, any) {
 	c.e.t.Helper()
-	resp := c.raw(method, path, body, c.cookie(csrfCookie))
+	resp := c.raw(method, path, body, c.cookie(csrfCookieBase))
 	defer resp.Body.Close()
 	var v any
 	_ = json.NewDecoder(resp.Body).Decode(&v)
@@ -375,8 +379,8 @@ func TestCSRF(t *testing.T) {
 	}{
 		{"no header", "", nil},
 		{"wrong header", strings.Repeat("x", 43), nil},
-		{"cross-site origin", c.cookie(csrfCookie), map[string]string{"Origin": "https://evil.example"}},
-		{"cross-site fetch", c.cookie(csrfCookie), map[string]string{"Sec-Fetch-Site": "cross-site"}},
+		{"cross-site origin", c.cookie(csrfCookieBase), map[string]string{"Origin": "https://evil.example"}},
+		{"cross-site fetch", c.cookie(csrfCookieBase), map[string]string{"Sec-Fetch-Site": "cross-site"}},
 	} {
 		c.h = tc.headers
 		resp := c.raw("POST", "/api/v1/households", body, tc.csrf)
@@ -413,7 +417,7 @@ func TestLoginLogout(t *testing.T) {
 	expect(t, st, v, 400, "invalid_json")
 	st, v = c.login("ann", nil)
 	expect(t, st, v, 200, "")
-	if field(v, "csrf") != c.cookie(csrfCookie) || c.cookie(sessionCookie) == "" {
+	if field(v, "csrf") != c.cookie(csrfCookieBase) || c.cookie(sessionCookieBase) == "" {
 		t.Fatal("cookies not set")
 	}
 	st, v = c.do("GET", "/api/v1/me", nil)
@@ -477,10 +481,10 @@ func TestDeadSessionKeepsCSRF(t *testing.T) {
 	if st != 200 || field(v, "authenticated") == true {
 		t.Fatalf("session: %d %v", st, v)
 	}
-	if c.cookie(sessionCookie) != "" {
+	if c.cookie(sessionCookieBase) != "" {
 		t.Fatal("dead session cookie kept")
 	}
-	if csrf := c.cookie(csrfCookie); len(csrf) < 32 || field(v, "csrf") != csrf {
+	if csrf := c.cookie(csrfCookieBase); len(csrf) < 32 || field(v, "csrf") != csrf {
 		t.Fatalf("CSRF cookie %q does not match the returned token %v", csrf, field(v, "csrf"))
 	}
 	st, v = c.login("ann", nil)
@@ -606,7 +610,7 @@ func TestStepUpAndTOTP(t *testing.T) {
 
 	d := e.client()
 	st, v = d.login("ann", nil)
-	if st != 200 || field(v, "twoFactorRequired") != true || d.cookie(sessionCookie) != "" {
+	if st != 200 || field(v, "twoFactorRequired") != true || d.cookie(sessionCookieBase) != "" {
 		t.Fatalf("2fa required: %d %v", st, v)
 	}
 	st, v = d.login("ann", map[string]string{"totp": confirmCode}) // replay of the confirm code
@@ -695,7 +699,7 @@ func TestRateLimit(t *testing.T) {
 	c := e.client()
 	var last *http.Response
 	for i := 0; i < 7; i++ {
-		last = c.raw("POST", "/api/v1/session", map[string]string{"login": "x", "password": "password-x"}, c.cookie(csrfCookie))
+		last = c.raw("POST", "/api/v1/session", map[string]string{"login": "x", "password": "password-x"}, c.cookie(csrfCookieBase))
 		last.Body.Close()
 	}
 	if last.StatusCode != 429 || last.Header.Get("Retry-After") == "" {

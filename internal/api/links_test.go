@@ -487,7 +487,7 @@ func TestLinkRateBuckets(t *testing.T) {
 	c := e.client()
 	var allowed int
 	for range 10 {
-		r := c.raw("POST", "/api/v1/session", map[string]string{"login": "x", "password": "password-x"}, c.cookie(csrfCookie))
+		r := c.raw("POST", "/api/v1/session", map[string]string{"login": "x", "password": "password-x"}, c.cookie(csrfCookieBase))
 		r.Body.Close()
 		if r.StatusCode != 429 {
 			allowed++

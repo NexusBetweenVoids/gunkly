@@ -312,7 +312,7 @@ func TestImportValidation(t *testing.T) {
 		t.Fatalf("b has %d households after rejected imports", len(list(t, v)))
 	}
 	// Not JSON at all.
-	resp := f.b.raw("POST", "/api/v1/households/import", nil, f.b.cookie(csrfCookie))
+	resp := f.b.raw("POST", "/api/v1/households/import", nil, f.b.cookie(csrfCookieBase))
 	resp.Body.Close()
 	if resp.StatusCode != 400 {
 		t.Fatalf("empty body: %d", resp.StatusCode)
@@ -355,7 +355,7 @@ func TestImportSizeCap(t *testing.T) {
 		body := `{"format":"gunkly-household-export","version":1,"pad":"` + extra + `"}`
 		r, _ := http.NewRequest("POST", f.e.ts.URL+path, strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("X-CSRF-Token", f.b.cookie(csrfCookie))
+		r.Header.Set("X-CSRF-Token", f.b.cookie(csrfCookieBase))
 		resp, err := f.b.c.Do(r)
 		if err != nil {
 			t.Fatal(err)

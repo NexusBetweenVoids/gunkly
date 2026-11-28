@@ -42,7 +42,7 @@ func (f *oauthFix) passkeySession(t *testing.T, key *softKey) *client {
 // consentOptions is what the page's script asks for first.
 func (f *oauthFix) consentOptions(t *testing.T, u *client) (int, any) {
 	t.Helper()
-	st, _, body := u.browser("POST", "/oauth/authorize/passkey", url.Values{"csrf": {u.cookie(csrfCookie)}})
+	st, _, body := u.browser("POST", "/oauth/authorize/passkey", url.Values{"csrf": {u.cookie(csrfCookieBase)}})
 	var v any
 	_ = json.Unmarshal([]byte(body), &v)
 	return st, v

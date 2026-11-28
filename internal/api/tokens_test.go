@@ -407,7 +407,7 @@ func TestTokenRejections401(t *testing.T) {
 	e.clock.Add(25 * time.Hour) // expires "short"
 	cases := map[string]string{
 		"missing": "", "unknown": "gk_" + ids.Token(), "wrong prefix": "xx_" + ids.Token(), "malformed": "gk_short",
-		"revoked": st, "expired": short, "session-like": f.a.cookie(sessionCookie),
+		"revoked": st, "expired": short, "session-like": f.a.cookie(sessionCookieBase),
 	}
 	var first string
 	for name, secret := range cases {
@@ -436,7 +436,7 @@ func TestBearerIgnoresCookiesAndNeedsNoCSRF(t *testing.T) {
 	mTok, _ := mkToken(t, f.mStep, []string{scRead, scComplete}, f.hA)
 	req, _ := http.NewRequest("GET", e.ts.URL+"/api/v1/token", nil)
 	req.Header.Set("Authorization", "Bearer "+mTok)
-	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: f.a.cookie(sessionCookie)})
+	req.AddCookie(&http.Cookie{Name: sessionCookieBase, Value: f.a.cookie(sessionCookieBase)})
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -450,7 +450,7 @@ func TestBearerIgnoresCookiesAndNeedsNoCSRF(t *testing.T) {
 	// A bad token is not rescued by a valid cookie, and clears nothing.
 	req, _ = http.NewRequest("GET", e.ts.URL+"/api/v1/households", nil)
 	req.Header.Set("Authorization", "Bearer gk_"+ids.Token())
-	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: f.a.cookie(sessionCookie)})
+	req.AddCookie(&http.Cookie{Name: sessionCookieBase, Value: f.a.cookie(sessionCookieBase)})
 	resp, err = http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
