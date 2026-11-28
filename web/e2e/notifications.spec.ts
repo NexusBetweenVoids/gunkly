@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, mailMark, nextMail, PASSWORD, test, uniq } from './helpers';
+import { expect, headerItem, mailMark, nextMail, PASSWORD, test, uniq } from './helpers';
 
 /** Replaces the browser's subscribe call: records that the permission path ran, then fails like a denied prompt. */
 async function stubSubscribe(page: Page): Promise<void> {
@@ -134,6 +134,23 @@ test('account: turning on reminders saves a real-shaped subscription (Apple and 
     await expect(card.getByRole('button', { name: 'Turn off reminders on this device' })).toBeVisible();
     await expect(card.getByRole('alert')).toHaveCount(0);
   }
+});
+
+test('signing out turns reminders off on this device (OF-3)', async ({ world }) => {
+  const u = await world.newUser();
+  const { page } = await u.open();
+  await askable(page);
+  await stubRealSubscription(page, 'https://fcm.googleapis.com/fcm/send/signout-test:APA91bSignOutTest0123456789abcdefghijklmnopqrstuvwxyz');
+  await page.goto('/settings/notifications');
+  const card = page.getByRole('region', { name: 'This device' });
+  await card.getByRole('button', { name: 'Turn on reminders on this device' }).click();
+  await expect(card.getByTestId('push-status')).toHaveText('On');
+  expect(await u.api.get<unknown[]>('/account/push-subscriptions')).toHaveLength(1);
+
+  await (await headerItem(page, 'button', 'Sign out')).click();
+  await expect(page).toHaveURL(/\/signin/);
+  const again = await world.signIn(u.username, u.password); // the page shared u.api's session, now ended
+  expect(await again.get<unknown[]>('/account/push-subscriptions')).toHaveLength(0);
 });
 
 test('account: the email reminders switch needs a confirmed address and then works', async ({ world }) => {

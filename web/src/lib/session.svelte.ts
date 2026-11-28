@@ -96,6 +96,12 @@ export function clearSession(): void {
 }
 
 export async function signOut(): Promise<void> {
+  // Push belongs to the signed-in person, so this device stops receiving it
+  // (OF-3). Best effort and bounded: signing out never waits on it for long.
+  if ('PushManager' in window && 'serviceWorker' in navigator) {
+    const off = import('./push').then((p) => p.pushOffOnThisDevice()).catch(() => {});
+    await Promise.race([off, new Promise((r) => setTimeout(r, 3000))]);
+  }
   await api<void>('DELETE', '/session').catch(() => {});
   clearSession();
 }

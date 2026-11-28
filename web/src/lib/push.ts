@@ -48,6 +48,16 @@ export async function disablePush(id: string): Promise<void> {
   await (await browserSub())?.unsubscribe();
 }
 
+/** Signing out: remove this browser's subscription from the account and the browser. */
+export async function pushOffOnThisDevice(): Promise<void> {
+  // getRegistration answers at once (serviceWorker.ready waits forever without a worker).
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (!sub) return;
+  const id = await deviceSubscription();
+  if (id) await api('DELETE', `/account/push-subscriptions/${id}`);
+  await sub.unsubscribe();
+}
+
 /** A message for a failed enable/disable. */
 export const pushError = (x: unknown): string =>
   x instanceof DOMException ? t(Notification.permission === 'denied' ? 'push.denied' : 'push.failed') : failure(x).message;
