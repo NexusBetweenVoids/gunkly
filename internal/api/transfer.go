@@ -22,7 +22,7 @@ func (s *Server) registerTransferRoutes() {
 	upload := int64(limits.ImportMaxBytes)
 
 	s.handle("GET /api/v1/account/export", session.noToken().withStepUp().withRate(rateTransfer), s.exportUser)
-	s.handle("GET /api/v1/households/{hh}/export", member.noToken().withRate(rateTransfer), s.exportHousehold)
+	s.handle("GET /api/v1/households/{hh}/export", member.noToken().withStepUp().withRate(rateTransfer), s.exportHousehold)
 	s.handle("POST /api/v1/households/import", session.noToken().withRate(rateTransfer).withBodyLimit(upload), s.importNewHousehold)
 	s.handle("POST /api/v1/households/{hh}/import", member.noToken().withRate(rateTransfer).withBodyLimit(upload), s.importMerge)
 }

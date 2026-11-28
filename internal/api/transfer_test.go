@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/limits"
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
@@ -21,6 +22,7 @@ const secretMarker = "SeCrEt-Ciphertext-Marker"
 func transferFixture(t *testing.T, mutate ...func(*Options)) (*hhFixture, any) {
 	t.Helper()
 	f := newHH(t, mutate...)
+	f.stepUpAll() // household export asks for a fresh confirmation
 	ctx := context.Background()
 	for _, n := range []string{"Kitchen", "Garden"} {
 		st, v := f.a.do("POST", f.base()+"/areas", map[string]string{"name": n})
@@ -113,9 +115,13 @@ func TestExportHousehold(t *testing.T) {
 	if len(list(t, field(byName["Mow lawn"], "reminders"))) != 2 || field(byName["Fix gate"], "archivedAt") == nil {
 		t.Fatalf("mow/gate: %v %v", byName["Mow lawn"], byName["Fix gate"])
 	}
-	// Guests may not export; outsiders see nothing.
-	st, v := f.g.do("GET", f.base()+"/export", nil)
+	// A member needs a fresh confirmation (G-01); guests may not export; outsiders see nothing.
+	st, v := f.e.signedIn("m").do("GET", f.base()+"/export", nil)
+	expect(t, st, v, 403, "step_up_required")
+	f.e.stepUp(f.g, "g")
+	st, v = f.g.do("GET", f.base()+"/export", nil)
 	expect(t, st, v, 403, "forbidden")
+	f.e.stepUp(f.x, "x")
 	st, v = f.x.do("GET", f.base()+"/export", nil)
 	expect(t, st, v, 404, "not_found")
 	st, v = f.m.do("GET", f.base()+"/export", nil)
@@ -377,6 +383,7 @@ func TestExportUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Sign-in alone is not enough.
+	f.e.clock.Add(stepUpWindow + time.Minute) // the fixture's confirmation has run out
 	st, v := f.m.do("GET", "/api/v1/account/export", nil)
 	expect(t, st, v, 403, "step_up_required")
 	f.e.stepUp(f.m, "m")

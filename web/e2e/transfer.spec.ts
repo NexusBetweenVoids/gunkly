@@ -14,8 +14,11 @@ test('export a household, import it as a new household: the same chores appear',
   const section = page.getByRole('region', { name: 'Export and import' });
   await axe(page, 'household settings with export and import');
 
-  // Export: a JSON attachment without secrets.
-  const [download] = await Promise.all([page.waitForEvent('download'), section.getByRole('button', { name: 'Export household' }).click()]);
+  // Export: confirm it's you first (G-01), then a JSON attachment without secrets.
+  await section.getByRole('button', { name: 'Export household' }).click();
+  const confirm = page.getByRole('dialog', { name: "Confirm it's you" });
+  await confirm.getByLabel('Password').fill(PASSWORD);
+  const [download] = await Promise.all([page.waitForEvent('download'), confirm.getByRole('button', { name: 'Confirm' }).click()]);
   expect(download.suggestedFilename()).toMatch(/^gunkly-household-export-\d{4}-\d{2}-\d{2}\.json$/);
   const file = testInfo.outputPath('household.json');
   await download.saveAs(file);

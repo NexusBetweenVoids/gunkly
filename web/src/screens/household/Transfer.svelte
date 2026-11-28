@@ -7,6 +7,7 @@
   import { t, type Key } from '../../lib/i18n';
   import { navigate } from '../../lib/router.svelte';
   import { refreshHouseholds, selectHousehold } from '../../lib/session.svelte';
+  import { withStepUp } from '../../lib/stepup.svelte';
   import { toast } from '../../lib/toast.svelte';
 
   type Summary = {
@@ -74,7 +75,7 @@
     err = '';
     exporting = true;
     try {
-      await download(`/households/${id}/export`, 'gunkly-household-export.json');
+      await withStepUp(() => download(`/households/${id}/export`, 'gunkly-household-export.json'));
       toast(t('export.downloaded'));
     } catch (x) {
       err = message(x);

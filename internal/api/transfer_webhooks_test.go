@@ -20,6 +20,7 @@ const whURL1, whURL2 = "https://hooks.example.com/in/token-one", "https://ha.exa
 func webhookExportFixture(t *testing.T) (*hhFixture, []string) {
 	t.Helper()
 	f := newHH(t)
+	f.stepUpAll() // household export asks for a fresh confirmation
 	base := f.base() + "/webhooks"
 	f.e.stepUp(f.a, "a")
 	var secrets []string

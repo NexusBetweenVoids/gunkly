@@ -15,6 +15,7 @@ import (
 func rotationFixture(t *testing.T, advanceOn string) (f *hhFixture, chore string, a, m, b string) {
 	t.Helper()
 	f = newHH(t)
+	f.stepUpAll() // household export asks for a fresh confirmation
 	ctx := context.Background()
 	au, _ := f.e.st.UserByLogin(ctx, "a")
 	bu, _ := f.e.st.UserByLogin(ctx, "b")

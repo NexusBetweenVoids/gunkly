@@ -741,6 +741,14 @@ type hhFixture struct {
 	inviteID   string
 }
 
+// stepUpAll confirms the members' sessions (owner a, member m, owner b of the
+// other household), as the SPA does before a household export.
+func (f *hhFixture) stepUpAll() {
+	f.e.stepUp(f.a, "a")
+	f.e.stepUp(f.m, "m")
+	f.e.stepUp(f.b, "b")
+}
+
 func newHH(t *testing.T, mutate ...func(*Options)) *hhFixture {
 	e := newEnv(t, mutate...)
 	f := &hhFixture{e: e}
