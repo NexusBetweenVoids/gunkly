@@ -45,7 +45,7 @@ api() {
 }
 
 refresh_csrf() {
-  csrf=$(awk '$6 == "gunkly_csrf" { print $7 }' "$jar" | tail -n 1)
+  csrf=$(awk '$6 == "__Host-gunkly_csrf" { h = $7 } $6 == "gunkly_csrf" { p = $7 } END { print (h != "" ? h : p) }' "$jar")
 }
 
 cleanup() {

@@ -55,7 +55,7 @@ start() { # start IMAGE
 # call USER METHOD PATH [JSON]: JSON request with a per-user cookie jar; prints the body, fails on non-2xx.
 call() {
   local jar="$tmp/jar-$1" csrf
-  csrf=$(awk '$6 == "gunkly_csrf" { print $7 }' "$jar" 2>/dev/null | tail -n 1 || true)
+  csrf=$(awk '$6 == "__Host-gunkly_csrf" { h = $7 } $6 == "gunkly_csrf" { p = $7 } END { print (h != "" ? h : p) }' "$jar" 2>/dev/null || true)
   local args=(-sSf --max-time 20 -b "$jar" -c "$jar" -X "$2" -H "X-CSRF-Token: $csrf" -H 'Accept: application/json')
   if [ -n "${4:-}" ]; then
     printf '%s' "$4" | curl "${args[@]}" -H 'Content-Type: application/json' --data-binary @- "$base$3"
@@ -92,10 +92,10 @@ chore_names() {
   local jar="$tmp/jar-names" csrf hh
   rm -f "$jar"
   curl -sS -c "$jar" -o /dev/null "$base/api/v1/session"
-  csrf=$(awk '$6 == "gunkly_csrf" { print $7 }' "$jar" | tail -n 1)
+  csrf=$(awk '$6 == "__Host-gunkly_csrf" { h = $7 } $6 == "gunkly_csrf" { p = $7 } END { print (h != "" ? h : p) }' "$jar")
   jq -n --arg p "$SEED_PASSWORD" '{login: "alice-demo", password: $p}' |
     curl -sSf -b "$jar" -c "$jar" -H "X-CSRF-Token: $csrf" -H 'Content-Type: application/json' --data-binary @- -o /dev/null "$base/api/v1/session"
-  csrf=$(awk '$6 == "gunkly_csrf" { print $7 }' "$jar" | tail -n 1)
+  csrf=$(awk '$6 == "__Host-gunkly_csrf" { h = $7 } $6 == "gunkly_csrf" { p = $7 } END { print (h != "" ? h : p) }' "$jar")
   hh=$(curl -sSf -b "$jar" "$base/api/v1/households" | jq -r '.[0].id')
   curl -sSf -b "$jar" "$base/api/v1/households/$hh/chores" | jq -r '.[].name' | sort
 }
