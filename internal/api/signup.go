@@ -174,6 +174,20 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request, c *call) error {
 	return s.startSession(w, r, c, u, http.StatusCreated)
 }
 
+// latinFold spells common accented Latin letters plainly, so "García" becomes
+// "garcia" rather than "garc-a" (the standard library has no Unicode folding).
+var latinFold = strings.NewReplacer(
+	"à", "a", "á", "a", "â", "a", "ã", "a", "ä", "a", "å", "a", "ā", "a", "ą", "a", "æ", "ae",
+	"ç", "c", "ć", "c", "č", "c", "ď", "d", "đ", "d",
+	"è", "e", "é", "e", "ê", "e", "ë", "e", "ē", "e", "ę", "e", "ě", "e",
+	"ì", "i", "í", "i", "î", "i", "ï", "i", "ī", "i", "ı", "i",
+	"ł", "l", "ñ", "n", "ń", "n", "ň", "n",
+	"ò", "o", "ó", "o", "ô", "o", "õ", "o", "ö", "o", "ø", "o", "ō", "o", "ő", "o", "œ", "oe",
+	"ř", "r", "ś", "s", "š", "s", "ş", "s", "ß", "ss", "ť", "t", "ț", "t", "þ", "th",
+	"ù", "u", "ú", "u", "û", "u", "ü", "u", "ū", "u", "ů", "u", "ű", "u",
+	"ý", "y", "ÿ", "y", "ź", "z", "ż", "z", "ž", "z", "ĳ", "ij",
+)
+
 // generatedUsername makes a username for a hosted sign-up, where the form asks
 // for no username (BB-01: sign-up must not reveal which usernames exist). It
 // starts from the display name, which household members see anyway (never
@@ -182,7 +196,7 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request, c *call) error {
 func generatedUsername(displayName string) string {
 	var b strings.Builder
 	dash := false
-	for _, r := range strings.ToLower(displayName) {
+	for _, r := range latinFold.Replace(strings.ToLower(displayName)) {
 		switch {
 		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
 			b.WriteRune(r)

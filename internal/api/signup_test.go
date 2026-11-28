@@ -316,6 +316,11 @@ func TestHostedSignupGeneratesUsername(t *testing.T) {
 	}
 	st, v = c.do("PATCH", "/api/v1/me", map[string]string{"username": "a@b"})
 	expect(t, st, v, 400, "invalid")
+	for name, want := range map[string]string{"Ana García": "ana-garcia", "Zoë Ørsted-Müller": "zoe-orsted-muller", "Łukasz Żółć": "lukasz-zolc"} {
+		if g := generatedUsername(name); !regexp.MustCompile(`^` + want + `-\d{4}$`).MatchString(g) {
+			t.Fatalf("%s: %q", name, g)
+		}
+	}
 	if g := generatedUsername("Ζωή"); !regexp.MustCompile(`^user-\d{4}$`).MatchString(g) {
 		t.Fatalf("non-Latin name: %q", g)
 	}

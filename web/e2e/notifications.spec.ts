@@ -64,6 +64,8 @@ test('account: notifications are ordered this device, email, then messaging apps
   const device = page.getByRole('region', { name: 'This device' });
   const email = page.getByRole('region', { name: 'Email', exact: true });
   await expect(device.getByRole('button', { name: 'Turn on reminders on this device' })).toBeVisible();
+  await expect(device.getByText("End-to-end encrypted, sent via your browser's push service.")).toBeVisible();
+  await device.getByText('How this works').click(); // the details are one tap away
   await expect(device.getByText(/browser vendor's push service/)).toBeVisible();
   await expect(email).toBeVisible();
   const apps = page.getByRole('region', { name: 'Messaging apps' });

@@ -111,9 +111,8 @@ test('theme override: light, dark and following the system', async ({ world }) =
   await page.goto('/settings/profile');
   const bg = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   const set = async (v: string) => {
-    await page.getByLabel('Appearance').selectOption(v);
-    await page.getByRole('region', { name: 'Profile' }).getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Saved.').last()).toBeVisible(); // earlier toasts may still be fading out
+    // Appearance has its own card and applies at once, with no Save.
+    await page.getByRole('region', { name: 'Appearance' }).getByLabel('Theme').selectOption(v);
   };
 
   expect(await bg()).toBe('rgb(245, 238, 227)');

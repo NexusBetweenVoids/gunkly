@@ -4,6 +4,22 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-11-28
+
+### Changed
+
+- Home: **Mine** lists only chores assigned to you (or, for chores that take turns, those where it is your turn); unassigned chores show under Everyone. The switch appears once someone else is in the household.
+- Header: Administration is a plain link (underlined while you are there) and Sign out a quiet text button, so the two no longer look like a pair of buttons. The admin pill on Users has its own word (Dutch "Beheerder").
+- Profile: "Use this device's zone" is a small link and only shows when that zone is not already in effect. Appearance has its own card and applies at once on this device.
+- Administration on phones: a card no longer repeats the page title right above it (screen readers still hear it).
+- Notifications: the push note is one line, with the details under "How this works".
+- Phones: the avatars on a chore row sit on the name line, so a long status line (German, Dutch) never wraps them onto a third line.
+- German: "So bekommst du Erinnerungen".
+
+### Fixed
+
+- Hosted sign-up: usernames made from names with accents spell them plainly ("García" gives `garcia`, not `garc-a`).
+
 ## [0.14.0] - 2026-11-28
 
 Security decisions from the November red team, account deletion from Administration, and a Home fix.
