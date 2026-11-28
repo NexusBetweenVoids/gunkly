@@ -31,7 +31,7 @@ test('axe WCAG 2.2 AA and no overflow on every main screen, light and dark', asy
   const screens: [string, string, string | RegExp][] = [
     ['/', 'home', c.name],
     ['/calendar', 'calendar', 'Subscribe'],
-    ['/chores/new', 'add chore', 'Who can do it'],
+    ['/chores/new', 'add chore', 'Notes and link'], // "Who can do it" only shows with more than one member
     [`/chores/${c.id}`, 'chore detail', 'History'],
     [`/chores/${c.id}/edit`, 'edit chore', 'Notes and link'],
     ['/households/new', 'new household', 'Create household'],
