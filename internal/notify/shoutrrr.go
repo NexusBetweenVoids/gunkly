@@ -37,6 +37,7 @@ func (s *ShoutrrrSender) Send(ctx context.Context, rawURL string, m Message) err
 		return errInit
 	}
 	defer func() { _ = r.Close() }()
+	m = defuseMentions(rawURL, m)
 	params := types.Params{types.TitleKey: m.Title}
 	return errors.Join(r.SendContext(ctx, m.Body, &params)...)
 }
