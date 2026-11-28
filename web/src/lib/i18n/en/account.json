@@ -383,5 +383,6 @@
   "notif.appCount": {"one": "{count} app", "other": "{count} apps"},
   "quietHours.off": "Hold your reminders overnight or at other set times.",
   "audit.admin_user_delete": "Account deleted by you as administrator",
-  "notif.verifyFirst": "Confirm your email address first; then you can turn on reminders on this device and in messaging apps."
+  "notif.verifyFirst": "Confirm your email address first; then you can turn on reminders on this device and in messaging apps.",
+  "profile.usernameHint": "You can sign in with this or your email address. Members of your households see it. 2-32 letters, digits, dots, dashes or underscores."
 }

@@ -89,15 +89,18 @@
     <p class="muted">{lead}{t('invite.registerBody')}</p>
     <form class="stack" onsubmit={register}>
       <Field label={t('field.displayName')} bind:value={displayName} autocomplete="name" required maxlength={100} />
-      <Field
-        label={t('field.username')}
-        hint={t('field.usernameHint')}
-        bind:value={username}
-        autocomplete="username"
-        autocapitalize="none"
-        spellcheck="false"
-        required
-      />
+      {#if !app.instance.hostedMode}
+        <!-- Hosted: no username here, so sign-up can't tell which ones exist; one is made up and can be changed in Profile. -->
+        <Field
+          label={t('field.username')}
+          hint={t('field.usernameHint')}
+          bind:value={username}
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+      {/if}
       <Field label={t('field.emailOptional')} type="email" bind:value={email} autocomplete="email" />
       <Field
         label={t('field.password')}

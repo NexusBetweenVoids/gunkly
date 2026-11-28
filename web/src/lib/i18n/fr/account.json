@@ -387,5 +387,6 @@
   "notif.appCount": {"one": "{count} application", "many": "{count} d’applications", "other": "{count} applications"},
   "quietHours.off": "Retiens tes rappels la nuit ou à d’autres heures fixes.",
   "audit.admin_user_delete": "Compte supprimé par toi en tant qu’administrateur",
-  "notif.verifyFirst": "Confirme d’abord ton adresse e-mail ; tu pourras ensuite activer les rappels sur cet appareil et dans les messageries."
+  "notif.verifyFirst": "Confirme d’abord ton adresse e-mail ; tu pourras ensuite activer les rappels sur cet appareil et dans les messageries.",
+  "profile.usernameHint": "Tu peux te connecter avec ce nom ou ton adresse e-mail. Les membres de tes foyers le voient. 2 à 32 lettres, chiffres, points, tirets ou tirets bas."
 }

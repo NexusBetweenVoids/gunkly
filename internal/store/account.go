@@ -56,6 +56,8 @@ type ProfileUpdate struct {
 	TimeZone **string
 	// SigninAlerts turns the unusual sign-in email on or off.
 	SigninAlerts *bool
+	// Username renames the account (validated by the caller); ErrConflict if taken.
+	Username *string
 }
 
 // UpdateProfile applies p to the user's profile.
@@ -70,6 +72,15 @@ func (s *Store) UpdateProfile(ctx context.Context, userID string, p ProfileUpdat
 	}
 	var u User
 	err := s.inTx(ctx, true, func(t *tx) error {
+		if p.Username != nil {
+			n := strings.TrimSpace(*p.Username)
+			if n == "" || strings.Contains(n, "@") {
+				return ErrInvalid
+			}
+			if _, err := t.exec(ctx, "UPDATE users SET username = ?, username_lower = ? WHERE id = ?", n, normLogin(n), userID); err != nil {
+				return conflict(err)
+			}
+		}
 		if p.DisplayName != nil {
 			name := strings.TrimSpace(*p.DisplayName)
 			if name == "" {

@@ -384,11 +384,20 @@ func (s *Server) registerWithInvite(w http.ResponseWriter, r *http.Request, c *c
 	if err != nil {
 		return err
 	}
+	if s.hosted {
+		in.Username = "placeholder" // generated below, as for open sign-up
+	}
 	nu, err := s.validate(ctx, in)
 	if err != nil {
 		return err
 	}
-	u, j, err := s.st.RegisterWithInvite(ctx, nu, hash, lim)
+	var u store.User
+	var j store.Joined
+	if s.hosted {
+		err = s.createGenerated(ctx, nu, func(n store.NewUser) (e error) { u, j, e = s.st.RegisterWithInvite(ctx, n, hash, lim); return e })
+	} else {
+		u, j, err = s.st.RegisterWithInvite(ctx, nu, hash, lim)
+	}
 	if errors.Is(err, store.ErrConflict) {
 		// Same answer whether the username or the email exists: no oracle.
 		return errf(http.StatusBadRequest, "registration_failed")

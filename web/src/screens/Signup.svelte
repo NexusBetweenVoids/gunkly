@@ -61,15 +61,18 @@
     <p class="muted">{t('signup.intro')}</p>
     <form class="stack" onsubmit={submit}>
       <Field label={t('field.displayName')} bind:value={displayName} autocomplete="name" required maxlength={100} />
-      <Field
-        label={t('field.username')}
-        hint={t('field.usernameHint')}
-        bind:value={username}
-        autocomplete="username"
-        autocapitalize="none"
-        spellcheck="false"
-        required
-      />
+      {#if !app.instance.hostedMode}
+        <!-- Hosted: no username here, so sign-up can't tell which ones exist; one is made up and can be changed in Profile. -->
+        <Field
+          label={t('field.username')}
+          hint={t('field.usernameHint')}
+          bind:value={username}
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+        />
+      {/if}
       <Field
         label={app.instance.hostedMode ? t('field.email') : t('field.emailOptional')}
         hint={app.instance.hostedMode ? t('field.emailHint') : app.instance.emailEnabled ? t('field.emailOptionalHint') : ''}

@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -101,7 +102,7 @@ func TestSignupWithProofOfWork(t *testing.T) {
 
 	// The solution is spent before the form is validated (and the password
 	// hashed), so a mistake in the form burns it and a replay is refused.
-	st, v = c.do("POST", "/api/v1/signup", signupBody("a", map[string]any{"pow": sol}))
+	st, v = c.do("POST", "/api/v1/signup", signupBody("ann", map[string]any{"pow": sol, "email": "not an address"}))
 	expect(t, st, v, 400, "invalid")
 	st, v = c.do("POST", "/api/v1/signup", signupBody("ann", map[string]any{"pow": sol}))
 	expect(t, st, v, 400, "pow_invalid")
@@ -138,10 +139,10 @@ func TestSignupWithProofOfWork(t *testing.T) {
 	if _, err := e.st.UserByLogin(context.Background(), "other"); err == nil {
 		t.Fatal("account created for a taken email")
 	}
-	// A taken username is still reported.
+	// A taken username is no longer reported either: hosted sign-up ignores it (BB-01).
 	_, ch = c.do("GET", "/api/v1/signup/challenge", nil)
 	st, v = e.client().do("POST", "/api/v1/signup", signupBody("ann", map[string]any{"pow": solvePoW(t, ch), "email": "fresh@example.org"}))
-	expect(t, st, v, 400, "registration_failed")
+	expect(t, st, v, 202, "")
 }
 
 func TestSignupChallengeExpires(t *testing.T) {
@@ -285,4 +286,37 @@ func TestSignupProofSpentAndCapCheckedBeforeHashing(t *testing.T) {
 	c.do("POST", "/api/v1/signup", signupBody("cat", nil))
 	st, v = c.do("POST", "/api/v1/signup", signupBody("dan", map[string]any{"pow": sol}))
 	expect(t, st, v, 429, "rate_limited")
+}
+
+// Hosted sign-up takes no username, so it cannot reveal which ones exist
+// (BB-01): a generated one from the display name, changeable in Profile.
+func TestHostedSignupGeneratesUsername(t *testing.T) {
+	e := newMailEnv(t, func(o *Options) { o.HostedMode = true })
+	e.openSignup(false)
+	taken := e.user("joey", false)
+	body := map[string]any{"username": "joey", "email": "new@example.org", "displayName": "Joey van Dam", "password": "a much longer password"}
+	st, v := e.client().do("POST", "/api/v1/signup", body)
+	expect(t, st, v, 202, "") // not registration_failed although "joey" exists
+	u, err := e.st.UserByLogin(context.Background(), "new@example.org")
+	if err != nil || u.ID == taken.ID || !regexp.MustCompile(`^joey-van-dam-\d{4}$`).MatchString(u.Username) {
+		t.Fatalf("generated username %q, %v", u.Username, err)
+	}
+
+	// Renaming in Profile: free names work, taken ones say so.
+	e.verified(u.Username)
+	c := e.client()
+	if st, v := c.do("POST", "/api/v1/session", map[string]string{"login": "new@example.org", "password": "a much longer password"}); st != 200 {
+		t.Fatalf("sign in: %d %v", st, v)
+	}
+	st, v = c.do("PATCH", "/api/v1/me", map[string]string{"username": "joey"})
+	expect(t, st, v, 409, "username_taken")
+	st, v = c.do("PATCH", "/api/v1/me", map[string]string{"username": "joey.vd"})
+	if st != 200 || field(v, "username") != "joey.vd" {
+		t.Fatalf("rename: %d %v", st, v)
+	}
+	st, v = c.do("PATCH", "/api/v1/me", map[string]string{"username": "a@b"})
+	expect(t, st, v, 400, "invalid")
+	if g := generatedUsername("Ζωή"); !regexp.MustCompile(`^user-\d{4}$`).MatchString(g) {
+		t.Fatalf("non-Latin name: %q", g)
+	}
 }

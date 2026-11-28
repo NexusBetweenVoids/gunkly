@@ -231,5 +231,6 @@
   "legal.privacy": "Privacy policy",
   "err.self_target": "Delete your own account under Settings, Your data.",
   "err.admin_delete_target": "Administrator accounts can't be deleted here.",
-  "err.second_factor_required": "Add a passkey or two-factor authentication to your account first."
+  "err.second_factor_required": "Add a passkey or two-factor authentication to your account first.",
+  "err.username_taken": "That username is taken. Try another one."
 }

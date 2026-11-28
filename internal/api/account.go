@@ -80,6 +80,7 @@ func validName(s string) bool {
 func (s *Server) patchMe(w http.ResponseWriter, r *http.Request, c *call) error {
 	var in struct {
 		DisplayName *string       `json:"displayName"`
+		Username    *string       `json:"username"` // 409 username_taken
 		Locale      *string       `json:"locale"`
 		WeekStart   optional[int] `json:"weekStart"`
 		// EmailReminders needs email on the instance and a verified address.
@@ -102,6 +103,12 @@ func (s *Server) patchMe(w http.ResponseWriter, r *http.Request, c *call) error 
 			return errInvalid
 		}
 		p.DisplayName = in.DisplayName
+	}
+	if in.Username != nil && *in.Username != c.user.Username {
+		if !usernameRE.MatchString(*in.Username) {
+			return errInvalid
+		}
+		p.Username = in.Username
 	}
 	if in.Locale != nil {
 		if !localeRE.MatchString(*in.Locale) {
@@ -131,7 +138,9 @@ func (s *Server) patchMe(w http.ResponseWriter, r *http.Request, c *call) error 
 		return errInvalid
 	}
 	u, err := s.st.UpdateProfile(r.Context(), c.user.ID, p)
-	if err != nil {
+	if errors.Is(err, store.ErrConflict) {
+		return errf(http.StatusConflict, "username_taken")
+	} else if err != nil {
 		return err
 	}
 	if in.EmailReminders != nil {

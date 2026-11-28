@@ -2,7 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
+	"math/big"
 	"net/http"
 	"strings"
 
@@ -84,9 +87,9 @@ func (s *Server) signupChallenge(w http.ResponseWriter, r *http.Request, _ *call
 // Hosted mode requires an email and answers 202 whether the account was
 // created or the address already had one (that owner gets a "you already have
 // an account" mail instead): sign-up is not an oracle for registered
-// addresses, and nobody is signed in until the address is confirmed. A taken
-// username still answers registration_failed (usernames are visible inside
-// households). Self-hosted, the email is optional (with SMTP a verification
+// addresses, and nobody is signed in until the address is confirmed. Hosted
+// sign-up takes no username either (one is generated, see generatedUsername),
+// so it cannot tell which usernames exist (BB-01). Self-hosted, the email is optional (with SMTP a verification
 // mail is sent if one is given); the account is created and signed in at once
 // (201), and a taken email or username answers registration_failed.
 func (s *Server) signup(w http.ResponseWriter, r *http.Request, c *call) error {
@@ -131,6 +134,9 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request, c *call) error {
 			return err
 		}
 	}
+	if s.hosted {
+		in.Username = "placeholder" // replaced by a generated one below; the form has no username
+	}
 	nu, err := s.validate(ctx, in.newAccount)
 	if err != nil {
 		return err
@@ -143,7 +149,12 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request, c *call) error {
 			return s.signupExists(ctx, w, c, in.Email)
 		}
 	}
-	u, err := s.st.CreateUser(ctx, nu)
+	var u store.User
+	if s.hosted {
+		err = s.createGenerated(ctx, nu, func(n store.NewUser) (e error) { u, e = s.st.CreateUser(ctx, n); return e })
+	} else {
+		u, err = s.st.CreateUser(ctx, nu)
+	}
 	if errors.Is(err, store.ErrConflict) {
 		if s.hosted || in.Email != "" {
 			// Lost a race for the address (or it is the username).
@@ -161,6 +172,51 @@ func (s *Server) signup(w http.ResponseWriter, r *http.Request, c *call) error {
 		return accepted(w)
 	}
 	return s.startSession(w, r, c, u, http.StatusCreated)
+}
+
+// generatedUsername makes a username for a hosted sign-up, where the form asks
+// for no username (BB-01: sign-up must not reveal which usernames exist). It
+// starts from the display name, which household members see anyway (never
+// from the email address), plus a random number: "Joey" becomes "joey-4821".
+// People can change it under Settings, Profile.
+func generatedUsername(displayName string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(displayName) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+			dash = false
+		case b.Len() > 0 && !dash:
+			b.WriteByte('-')
+			dash = true
+		}
+		if b.Len() >= 20 {
+			break
+		}
+	}
+	base := strings.Trim(b.String(), "-")
+	if base == "" {
+		base = "user"
+	}
+	n, _ := rand.Int(rand.Reader, big.NewInt(9000))
+	return fmt.Sprintf("%s-%d", base, 1000+n.Int64())
+}
+
+// createGenerated creates a hosted account under a generated username, trying
+// a new number if one is taken. An ErrConflict that remains is the email.
+func (s *Server) createGenerated(ctx context.Context, nu store.NewUser, create func(store.NewUser) error) error {
+	var err error
+	for range 5 {
+		nu.Username = generatedUsername(nu.DisplayName)
+		if err = create(nu); !errors.Is(err, store.ErrConflict) {
+			return err
+		}
+		if taken, terr := s.st.EmailTaken(ctx, nu.Email, ""); terr != nil || taken {
+			return err
+		}
+	}
+	return err
 }
 
 // signupExists is the sign-up answer for an address that already has an

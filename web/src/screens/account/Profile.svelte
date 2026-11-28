@@ -13,6 +13,7 @@
 
   const u = app.user!;
   let displayName = $state(u.displayName);
+  let username = $state(u.username);
   let lang = $state(u.locale);
   let weekStart = $state(u.weekStart === null ? '' : String(u.weekStart));
   let timeZone = $state(u.timeZone ?? '');
@@ -40,6 +41,7 @@
     try {
       app.user = await api<Me>('PATCH', '/me', {
         displayName: displayName.trim(),
+        ...(username.trim() !== u.username ? { username: username.trim() } : {}),
         locale: lang,
         weekStart: weekStart === '' ? null : Number(weekStart),
         timeZone: timeZone === '' ? null : timeZone,
@@ -59,6 +61,15 @@
   <h2 id="a-profile">{t('account.profile')}</h2>
   <form class="stack" onsubmit={save}>
     <Field label={t('field.displayName')} bind:value={displayName} required maxlength={100} autocomplete="name" />
+    <Field
+      label={t('field.username')}
+      hint={t('profile.usernameHint')}
+      bind:value={username}
+      required
+      autocomplete="username"
+      autocapitalize="none"
+      spellcheck="false"
+    />
     <Field label={t('account.language')}>
       {#snippet children({ id })}
         <select {id} bind:value={lang}>
