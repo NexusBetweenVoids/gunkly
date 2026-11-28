@@ -382,5 +382,6 @@
   "notif.email": "Correo",
   "notif.appCount": {"one": "{count} aplicación", "many": "{count} aplicaciones", "other": "{count} aplicaciones"},
   "quietHours.off": "Retén tus recordatorios por la noche o en otras horas fijas.",
-  "audit.admin_user_delete": "Cuenta eliminada por ti como administrador"
+  "audit.admin_user_delete": "Cuenta eliminada por ti como administrador",
+  "notif.verifyFirst": "Primero confirma tu dirección de correo; después podrás activar los recordatorios en este dispositivo y en las apps de mensajería."
 }

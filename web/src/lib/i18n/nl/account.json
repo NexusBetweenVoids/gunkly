@@ -382,5 +382,6 @@
   "notif.email": "E-mail",
   "notif.appCount": {"one": "{count} app", "other": "{count} apps"},
   "quietHours.off": "Houd je herinneringen ’s nachts of op andere vaste tijden tegen.",
-  "audit.admin_user_delete": "Account door jou als beheerder verwijderd"
+  "audit.admin_user_delete": "Account door jou als beheerder verwijderd",
+  "notif.verifyFirst": "Bevestig eerst je e-mailadres; daarna kun je herinneringen op dit apparaat en in berichtenapps aanzetten."
 }

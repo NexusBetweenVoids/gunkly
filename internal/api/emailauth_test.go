@@ -1023,3 +1023,27 @@ func TestInviteLimitAlertsAdmins(t *testing.T) {
 		t.Fatalf("alert mailed while off: %+v", ms)
 	}
 }
+
+// Hosted: personal channels and push wait for a confirmed address (BB-04).
+func TestHostedChannelsAndPushNeedVerifiedEmail(t *testing.T) {
+	e := newMailEnv(t, func(o *Options) { o.HostedMode = true })
+	e.user("ann", false)
+	c := e.signedIn("ann")
+	ch := map[string]string{"url": "ntfy://ntfy.sh/gunkly-test-topic", "label": "Phone"}
+	st, v := c.do("POST", "/api/v1/account/channels", ch)
+	expect(t, st, v, 403, "email_not_verified")
+	st, v = c.do("POST", "/api/v1/account/push-subscriptions", map[string]any{"endpoint": "https://fcm.googleapis.com/fcm/send/x", "keys": map[string]string{}})
+	expect(t, st, v, 403, "email_not_verified")
+
+	e.verified("ann")
+	c = e.signedIn("ann")
+	if st, v := c.do("POST", "/api/v1/account/channels", ch); st == 403 {
+		t.Fatalf("verified user still refused: %d %v", st, v)
+	}
+	// Self-hosted never asks.
+	s := newMailEnv(t)
+	s.user("bob", false)
+	if st, v := s.signedIn("bob").do("POST", "/api/v1/account/channels", ch); st == 403 {
+		t.Fatalf("self-hosted refused: %d %v", st, v)
+	}
+}

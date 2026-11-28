@@ -382,5 +382,6 @@
   "notif.email": "E-Mail",
   "notif.appCount": {"one": "{count} App", "other": "{count} Apps"},
   "quietHours.off": "Halte deine Erinnerungen nachts oder zu anderen festen Zeiten zurück.",
-  "audit.admin_user_delete": "Konto von dir als Administrator gelöscht"
+  "audit.admin_user_delete": "Konto von dir als Administrator gelöscht",
+  "notif.verifyFirst": "Bestätige zuerst deine E-Mail-Adresse; danach kannst du Erinnerungen auf diesem Gerät und in Messenger-Apps einschalten."
 }

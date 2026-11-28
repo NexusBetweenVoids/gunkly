@@ -177,6 +177,9 @@ func (s *Server) listUserChannels(w http.ResponseWriter, r *http.Request, c *cal
 }
 
 func (s *Server) createUserChannel(w http.ResponseWriter, r *http.Request, c *call) error {
+	if err := s.requireVerifiedEmail(c.user); err != nil {
+		return err
+	}
 	nc, err := s.newChannel(r.Context(), r, limits.ChannelsPerUser, "")
 	if err != nil {
 		return err

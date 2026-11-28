@@ -394,6 +394,16 @@ func (s *Server) requireAccess(_ context.Context, u store.User) error {
 	return s.requireTwoFactor(u)
 }
 
+// requireVerifiedEmail: on a hosted instance, personal notification channels
+// and push subscriptions wait until the address is confirmed (BB-04), so an
+// account nobody has proven they own cannot send messages anywhere.
+func (s *Server) requireVerifiedEmail(u store.User) error {
+	if s.hosted && s.emailEnabled() && !u.EmailVerified {
+		return errf(http.StatusForbidden, "email_not_verified")
+	}
+	return nil
+}
+
 func (s *Server) requireTwoFactor(u store.User) error {
 	if s.hosted && !u.HasSecondFactor() {
 		return errf(http.StatusForbidden, "two_factor_setup_required")

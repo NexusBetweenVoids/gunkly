@@ -32,6 +32,8 @@
 
   const emailOn = $derived(app.instance.emailEnabled);
   const verified = $derived(!!app.user?.email && !!app.user.emailVerified);
+  // Hosted: this device and messaging apps wait until the address is confirmed (BB-04).
+  const mustVerify = $derived(app.instance.hostedMode && app.instance.emailEnabled && !app.user?.emailVerified);
   const mailing = $derived(emailOn && verified && !!app.user?.emailReminders);
 
   async function loadPush(): Promise<void> {
@@ -104,6 +106,7 @@
 
 <section class="card" aria-labelledby="a-routes">
   <h2 id="a-routes" class="card-title">{t('notif.waysTitle')}</h2>
+  {#if mustVerify}<p class="hint" data-testid="notif-verify-first">{t('notif.verifyFirst')}</p>{/if}
   <div class="methods">
     <MethodRow
       id="a-push"
@@ -123,7 +126,7 @@
         <div aria-live="polite"><Alert message={pushErr} /></div>
       {/snippet}
       {#snippet action()}
-        {#if supported && pushLoaded}
+        {#if supported && pushLoaded && (!mustVerify || here)}
           <Button
             variant={here ? 'quiet' : 'primary'}
             aria-label={here ? t('push.disable') : t('push.enable')}
@@ -171,10 +174,12 @@
       open={appsOpen}
     >
       {#snippet action()}
+        {#if !mustVerify || channels.length}
         <Button variant="quiet" class="disclosure" aria-expanded={appsOpen} onclick={() => (appsOpen = !appsOpen)}>
           {channels.length ? t('ways.manage') : t('ways.setUp')}
           <span class="chev" class:open={appsOpen}><Icon name="chevron" size={18} /></span>
         </Button>
+        {/if}
       {/snippet}
       <Channels base="/account/channels" title={t('channels.personalTitle')} id="me" bare bind:items={channels} />
     </MethodRow>

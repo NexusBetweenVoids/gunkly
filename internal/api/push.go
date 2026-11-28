@@ -58,6 +58,9 @@ func (s *Server) listPushSubscriptions(w http.ResponseWriter, r *http.Request, c
 }
 
 func (s *Server) createPushSubscription(w http.ResponseWriter, r *http.Request, c *call) error {
+	if err := s.requireVerifiedEmail(c.user); err != nil {
+		return err
+	}
 	var in struct {
 		Endpoint string       `json:"endpoint"`
 		Keys     webpush.Keys `json:"keys"`
