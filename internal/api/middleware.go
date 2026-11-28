@@ -81,7 +81,13 @@ func (s *Server) middleware(next http.Handler) http.Handler {
 		h.Set("Cross-Origin-Embedder-Policy", "require-corp")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()")
 		if s.secure {
-			h.Set("Strict-Transport-Security", "max-age=31536000")
+			hsts := "max-age=31536000"
+			if s.hosted {
+				// The hosted service controls its whole domain; self-hosters may run
+				// plain-http services on subdomains, so only hosted mode adds this (BB-02).
+				hsts += "; includeSubDomains"
+			}
+			h.Set("Strict-Transport-Security", hsts)
 		}
 		info := &reqInfo{ip: clientIP(r, s.proxies)}
 		s.untrusted.observe(r, s.proxies, s.now())

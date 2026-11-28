@@ -1,6 +1,6 @@
 # Signing in: passwords, second factors and passkeys
 
-Gunkly signs people in with a **username (or email) and password**. On top of that an account can have a **second factor**:
+Gunkly signs people in with a **username (or email) and password**. You can change your username under Settings, Profile. On the hosted service, sign-up asks only for your name, email address and password and makes up a username from your name (sign-up then can't reveal which usernames exist). On top of that an account can have a **second factor**:
 
 | Second factor | Where | Notes |
 |-|-|-|

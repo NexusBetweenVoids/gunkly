@@ -3,7 +3,7 @@ package notify
 import "strings"
 
 // zwsp breaks a mention without changing how the text reads.
-const zwsp = "​"
+const zwsp = "\u200b"
 
 var (
 	// Slack: angle brackets are its control syntax (<!channel>, <@U123>,

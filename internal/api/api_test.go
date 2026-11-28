@@ -328,8 +328,15 @@ func TestSecurityHeadersAndStatic(t *testing.T) {
 	hs := newEnv(t, func(o *Options) { o.BaseURL = "https://gunkly.example" })
 	rec := httptest.NewRecorder()
 	hs.srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
-	if rec.Header().Get("Strict-Transport-Security") == "" {
-		t.Error("no HSTS with https BASE_URL")
+	if got := rec.Header().Get("Strict-Transport-Security"); got != "max-age=31536000" {
+		t.Errorf("HSTS with https BASE_URL = %q", got)
+	}
+	// Hosted: the operator's domain also covers its subdomains (BB-02).
+	ho := newEnv(t, func(o *Options) { o.BaseURL = "https://gunkly.example"; o.HostedMode = true })
+	rec = httptest.NewRecorder()
+	ho.srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", "/healthz", nil))
+	if got := rec.Header().Get("Strict-Transport-Security"); got != "max-age=31536000; includeSubDomains" {
+		t.Errorf("hosted HSTS = %q", got)
 	}
 }
 

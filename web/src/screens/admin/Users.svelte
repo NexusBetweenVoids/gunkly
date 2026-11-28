@@ -127,7 +127,7 @@
         {#if !u.isAdmin && u.id !== app.user?.id}
           <span class="row user-actions">
             <Button variant="quiet" onclick={() => (resetFor = u)}>{t('admin.reset')}</Button>
-            <Button variant="quiet" onclick={() => openDelete(u)}>{t('admin.delete')}</Button>
+            <Button variant="danger" onclick={() => openDelete(u)}>{t('admin.delete')}</Button>
           </span>
         {/if}
       </li>

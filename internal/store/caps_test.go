@@ -151,13 +151,11 @@ func TestPreviewInvite(t *testing.T) {
 	_, err = s.PreviewInvite(ctx, "used")
 	is(t, err, store.ErrNotFound)
 
-	// The inviter's account is gone: the household still shows, the name does not.
+	// The inviter's account is gone: their open invites went with it (AS-02).
 	mk(other, "orphan")
 	must(s.DeleteAccount(ctx, other.UserID, store.AccountDeletion{}))
-	p = must(s.PreviewInvite(ctx, "orphan"))
-	if p.HouseholdName != "Maple Street 12" || p.InviterName != "" {
-		t.Fatalf("orphan preview = %+v", p)
-	}
+	_, err = s.PreviewInvite(ctx, "orphan")
+	is(t, err, store.ErrNotFound)
 }
 
 // Every count-then-insert limit holds under concurrent creates: the count is

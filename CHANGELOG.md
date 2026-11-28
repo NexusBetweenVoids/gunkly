@@ -4,12 +4,29 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-11-28
+
+Security decisions from the November red team, account deletion from Administration, and a Home fix.
+
 ### Added
 
 - Administration, Users: **Delete** removes another person's account, as their own Delete account would. The dialog lists the households that go with it and who becomes owner where they were the last owner (the longest-standing member). The admin needs a passkey or two-factor authentication on their own account, confirms it, and types the account's username. Admin accounts and your own account can't be deleted there. The deletion is written to the admin's activity log.
+- Settings, Profile: change your username.
+- Household channels and webhooks show who added them.
+
+### Changed
+
+- When someone leaves a household, is removed or deleted, the household notification channels they added are paused (nothing is sent and their mark-done links stop working) until a member turns them back on or deletes them; the same happens when they become a guest. Webhooks made by someone who is no longer an owner are switched off for an owner to review, and that person's open invite links are revoked. Channels and webhooks of people who already left are paused on upgrade.
+- Household export asks you to confirm it's you, like account export.
+- Signing out turns off reminders on this device; turn them on again after signing back in.
+- Chore names can no longer ping a whole chat channel or a person: Slack's `<!channel>` and similar codes, and `@everyone`, `@here`, `@channel` and `@all` on Discord, Mattermost and Rocket.Chat are sent as plain text.
+- Hosted service: sign-up and invite registration ask for no username (one is made from your name and can be changed in Profile), so sign-up no longer tells whether a username is taken. Reminders on this device and messaging apps can be set up once your email address is confirmed.
+- On https instances served at the root path, the session and CSRF cookies are named `__Host-gunkly_session` and `__Host-gunkly_csrf`, so the browser only accepts them from this exact host. **Everyone is signed out once after upgrading.** Instances on a sub-path or plain http keep the old names.
+- Hosted mode sends HSTS with `includeSubDomains` (self-hosted instances keep `max-age` only, so plain-http services on their subdomains keep working).
 
 ### Fixed
 
+- A scheduler test failed seven days after its fixed dates (it checked a reminder link against the real clock).
 - Home: ticking Archived no longer hides the Everyone/Mine switch and resets it to Everyone; the switch stays in place and Mine still applies when you go back to the active list.
 
 ## [0.13.1] - 2026-11-28
