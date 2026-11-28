@@ -23,7 +23,7 @@
   import type { Area, Chore, Household, Template } from '../lib/types';
   import { localZone, zones } from '../lib/zones';
 
-  type Step = 'verify' | 'household' | 'chores' | 'invite' | 'secure';
+  type Step = 'verify' | 'household' | 'chores' | 'reminders' | 'invite' | 'secure';
   // The hosted service needs a confirmed email address (which also turns on two-step verification)
   // before a household can be created; self-hosted instances skip that step.
   const needsVerify = $derived(app.instance.hostedMode && !!app.user?.email && !app.user.emailVerified);
@@ -37,6 +37,7 @@
     ...(app.instance.hostedMode ? (['verify'] as Step[]) : []),
     'household',
     'chores',
+    'reminders',
     ...(canInvite ? (['invite'] as Step[]) : []),
     'secure',
   ]);
@@ -46,7 +47,7 @@
   });
   if (app.instance.hostedMode && app.user?.email && !app.user.emailVerified) step = 'verify';
   const LABELS: Record<Step, Key> = {
-    verify: 'welcome.step.verify', household: 'welcome.step.household', chores: 'welcome.step.chores', invite: 'welcome.step.invite', secure: 'welcome.step.secure',
+    verify: 'welcome.step.verify', household: 'welcome.step.household', chores: 'welcome.step.chores', reminders: 'welcome.step.reminders', invite: 'welcome.step.invite', secure: 'welcome.step.secure',
   };
 
   let busy = $state(false);
@@ -167,7 +168,33 @@
     }
   }
 
-  const afterChores = () => (step = canInvite ? 'invite' : 'secure');
+  const afterChores = () => (step = 'reminders');
+  const afterReminders = () => (step = canInvite ? 'invite' : 'secure');
+
+  // Step: reminders. Without this, a new account gets none until someone finds Settings, Notifications.
+  // Email is ticked when the address is confirmed; this device where the browser can do push.
+  const emailPossible = $derived(app.instance.emailEnabled && !!app.user?.email && !!app.user.emailVerified);
+  let wantEmail = $state(!!(app.instance.emailEnabled && app.user?.email && app.user.emailVerified) || !!app.user?.emailReminders);
+  let wantPush = $state(false);
+  let push = $state<typeof import('../lib/push') | null>(null);
+  $effect(() => {
+    // Loaded ahead, so the permission prompt can open straight from the tap (iOS needs that).
+    if (step === 'reminders' && !push) void import('../lib/push').then((m) => (push = m));
+  });
+  const pushPossible = $derived(!!push && push.pushSupported() && !push.iosNeedsHomeScreen());
+  async function saveReminders(): Promise<void> {
+    busy = true;
+    err = '';
+    try {
+      if (wantPush && push) await push.enablePush(); // first: it asks for permission from this tap
+      if (emailPossible && wantEmail !== !!app.user?.emailReminders) app.user = await api('PATCH', '/me', { emailReminders: wantEmail });
+      afterReminders();
+    } catch (x) {
+      err = push && x instanceof DOMException ? push.pushError(x) : failure(x).message;
+    } finally {
+      busy = false;
+    }
+  }
 
   // Step: invite.
   let link = $state('');
@@ -259,6 +286,26 @@
       <div class="actions">
         <Button {busy} disabled={!picked.length} onclick={addChores}>{t('welcome.addChores', { count: picked.length })}</Button>
         <Button variant="quiet" onclick={afterChores}>{t('welcome.skip')}</Button>
+      </div>
+    </div>
+  {:else if step === 'reminders'}
+    <div class="stack">
+      <h2>{t('welcome.remindersTitle')}</h2>
+      <p class="hint">{t('welcome.remindersHint')}</p>
+      <div class="stack-sm">
+        {#if emailPossible}
+          <label class="check"><input type="checkbox" bind:checked={wantEmail} />{t('welcome.remindEmail', { email: app.user?.email ?? '' })}</label>
+        {/if}
+        {#if pushPossible}
+          <label class="check"><input type="checkbox" bind:checked={wantPush} />{t('welcome.remindDevice')}</label>
+        {/if}
+        {#if !emailPossible && !pushPossible && push}<p class="hint">{t('welcome.remindLater')}</p>{/if}
+      </div>
+      <p class="hint">{t('welcome.remindChange')}</p>
+      <Alert message={err} />
+      <div class="actions finish">
+        <Button {busy} onclick={saveReminders}>{t('welcome.next')}</Button>
+        <Button variant="quiet" onclick={afterReminders}>{t('welcome.skip')}</Button>
       </div>
     </div>
   {:else if step === 'invite'}

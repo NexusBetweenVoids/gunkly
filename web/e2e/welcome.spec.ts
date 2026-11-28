@@ -7,7 +7,7 @@ test('welcome flow: household, starter chores spread over the week, invite link,
   await page.getByRole('link', { name: 'Set up your home' }).click();
   await expect(page).toHaveURL(/\/welcome$/);
   const steps = page.getByRole('list', { name: 'Setup steps' });
-  await expect(steps.getByRole('listitem')).toHaveCount(4); // self-hosted: no email step
+  await expect(steps.getByRole('listitem')).toHaveCount(5); // self-hosted: no email step
   await expect(steps.locator('[aria-current="step"]')).toContainText('Household');
   for (const theme of ['light', 'dark'] as const) {
     await setTheme(page, theme);
@@ -29,6 +29,11 @@ test('welcome flow: household, starter chores spread over the week, invite link,
   await page.getByLabel('Clean gutters').check();
   await axe(page, 'welcome: chores');
   await page.getByRole('button', { name: 'Add 6 chores' }).click();
+
+  // Reminders: how to be reminded (skipped here: the device option would open the browser's permission prompt).
+  await expect(page.getByRole('heading', { name: 'How do you want to be reminded?' })).toBeVisible();
+  await axe(page, 'welcome: reminders');
+  await page.getByRole('button', { name: 'Skip' }).click();
 
   // Invite: a link to copy (or share).
   await expect(page.getByRole('heading', { name: 'Invite someone' })).toBeVisible();
@@ -67,6 +72,7 @@ test('welcome flow: household, starter chores spread over the week, invite link,
   await expect(page.getByLabel('Vacuum')).toBeChecked();
   await expect(page.getByText('Already there').first()).toBeVisible();
   await page.getByRole('button', { name: 'Add 1 chore' }).click();
+  await page.getByRole('button', { name: 'Skip' }).click(); // reminders
   await expect(page.getByRole('heading', { name: 'Invite someone' })).toBeVisible();
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Go to my chores' }).click();

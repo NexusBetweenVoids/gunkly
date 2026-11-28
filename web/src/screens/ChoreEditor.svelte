@@ -338,6 +338,10 @@
   const REMINDER_LABEL: Record<string, Key> = {
     '': 'reminder.default', gentle: 'reminder.gentle', nag: 'reminder.nag', none: 'reminder.none', custom: 'reminder.customOption',
   };
+  // "Household default" alone says nothing: name the plan it stands for, e.g. "Gentle (on the day), the household's default".
+  const householdPreset = currentHousehold()?.defaultReminderPreset || 'gentle';
+  const reminderName = (v: string): string =>
+    v === '' ? t('reminder.defaultIs', { preset: t(REMINDER_LABEL[householdPreset] ?? 'reminder.gentle') }) : t(REMINDER_LABEL[v] ?? 'reminder.default');
   const areaText = $derived(areaId === '__new' ? newArea.trim() || t('chore.newArea') : areas.find((a) => a.id === areaId)?.name ?? t('chore.noArea'));
   const notesText = $derived(notes.trim().split('\n')[0] || link.trim() || t('chore.optional'));
   const quick = $derived(templates.slice(0, 4));
@@ -373,35 +377,39 @@
         </div>
       {/if}
 
-      <fieldset class="group who">
-        <legend class="label">{t('chore.who')}</legend>
-        <div class="pills">
-          {#each members as m (m.userId)}
-            <label class="pill">
-              <input type="checkbox" class="cover" checked={assignees.includes(m.userId)} onchange={() => toggle(m.userId)} />
-              <span class="avatar" aria-hidden="true">{initials(m.displayName)}</span>
-              <span>{m.displayName}</span>
-            </label>
-          {/each}
-        </div>
-        <p class="hint">{assignees.length ? t('chore.someHint') : t('chore.anyoneHint')}</p>
-        {#if assignees.length >= 2 && repeat !== 'none'}
-          <label class="check"><input type="checkbox" bind:checked={rotation} />{t('chore.takeTurns')}</label>
-          {#if rotation}
-            <p class="hint">{t('chore.takeTurnsHint')}</p>
-            <ol class="order" aria-label={t('chore.turnOrder')}>
-              {#each assignees as uid, i (uid)}
-                <li>
-                  <span>{memberName(uid)}</span>
-                  <Button variant="quiet" disabled={i === 0} aria-label={t('chore.moveUp', { name: memberName(uid) })} onclick={() => move(i, -1)}>&uarr;</Button>
-                  <Button variant="quiet" disabled={i === assignees.length - 1} aria-label={t('chore.moveDown', { name: memberName(uid) })} onclick={() => move(i, 1)}>&darr;</Button>
-                </li>
-              {/each}
-            </ol>
-            <label class="check"><input type="checkbox" bind:checked={onlyTurn} />{t('chore.advanceOnly')}</label>
+      <!-- Alone in the household (the only one who can do chores): nothing to choose, so no section
+           (it stays while a chore still names someone, so that can be undone). -->
+      {#if members.length > 1 || assignees.length}
+        <fieldset class="group who">
+          <legend class="label">{t('chore.who')}</legend>
+          <div class="pills">
+            {#each members as m (m.userId)}
+              <label class="pill">
+                <input type="checkbox" class="cover" checked={assignees.includes(m.userId)} onchange={() => toggle(m.userId)} />
+                <span class="avatar" aria-hidden="true">{initials(m.displayName)}</span>
+                <span>{m.displayName}</span>
+              </label>
+            {/each}
+          </div>
+          <p class="hint">{assignees.length ? t('chore.someHint') : t('chore.anyoneHint')}</p>
+          {#if assignees.length >= 2 && repeat !== 'none'}
+            <label class="check"><input type="checkbox" bind:checked={rotation} />{t('chore.takeTurns')}</label>
+            {#if rotation}
+              <p class="hint">{t('chore.takeTurnsHint')}</p>
+              <ol class="order" aria-label={t('chore.turnOrder')}>
+                {#each assignees as uid, i (uid)}
+                  <li>
+                    <span>{memberName(uid)}</span>
+                    <Button variant="quiet" disabled={i === 0} aria-label={t('chore.moveUp', { name: memberName(uid) })} onclick={() => move(i, -1)}>&uarr;</Button>
+                    <Button variant="quiet" disabled={i === assignees.length - 1} aria-label={t('chore.moveDown', { name: memberName(uid) })} onclick={() => move(i, 1)}>&darr;</Button>
+                  </li>
+                {/each}
+              </ol>
+              <label class="check"><input type="checkbox" bind:checked={onlyTurn} />{t('chore.advanceOnly')}</label>
+            {/if}
           {/if}
-        {/if}
-      </fieldset>
+        </fieldset>
+      {/if}
 
       <div class="group rows">
         {#if areasOn}
@@ -419,7 +427,7 @@
         <button type="button" class="rowbtn" aria-haspopup="dialog" onclick={() => (sheet = 'reminder')}>
           <span class="ico rem"><Icon name="bell" /></span>
           <span class="txt">
-            <span class="visually-hidden">{t('chore.reminders')}:</span><strong>{t(REMINDER_LABEL[reminder] ?? 'reminder.default')}</strong>
+            <span class="visually-hidden">{t('chore.reminders')}:</span><strong>{reminderName(reminder)}</strong>
             {#if showTime && remTime}<span class="sub">{t('chore.remindAtShort', { time: remTime })}</span>{/if}
           </span>
           <Icon name="chevron" />
@@ -566,7 +574,7 @@
   <fieldset class="plain-fieldset stack-sm">
     <legend class="visually-hidden">{t('chore.reminders')}</legend>
     {#each ['', 'gentle', 'nag', 'none', 'custom'] as v (v)}
-      <label class="opt"><input type="radio" name="reminder" value={v} checked={reminder === v} onchange={() => setReminder(v)} /><span>{t(REMINDER_LABEL[v])}</span></label>
+      <label class="opt"><input type="radio" name="reminder" value={v} checked={reminder === v} onchange={() => setReminder(v)} /><span>{reminderName(v)}</span></label>
     {/each}
   </fieldset>
   {#if reminder === 'custom'}<ReminderEditor bind:items={customRem} />{/if}
@@ -577,6 +585,10 @@
   :global(.big) {
     font-size: 1.375rem;
     font-weight: 700;
+  }
+  /* The example in an empty field must not look like a name already typed in. */
+  :global(.big::placeholder) {
+    font-weight: 400;
   }
   :global(.big-time) {
     font-size: 2rem;

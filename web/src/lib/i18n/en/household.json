@@ -205,5 +205,15 @@
   "areas.newPlaceholder": "New area, e.g. Garage",
   "household.nameYou": "{name} (you)",
   "household.removeFor": "Remove {name}",
-  "webhook.reviewOff": "Switched off because {name}, who made it, is no longer an owner. Turn it on again if the household still needs it, or delete it."
+  "webhook.reviewOff": "Switched off because {name}, who made it, is no longer an owner. Turn it on again if the household still needs it, or delete it.",
+  "welcome.step.reminders": "Reminders",
+  "welcome.remindersTitle": "How do you want to be reminded?",
+  "welcome.remindersHint": "Gunkly reminds you when a chore is due. Pick at least one way, or you only see chores when you open the app.",
+  "welcome.remindEmail": "By email to {email}",
+  "welcome.remindDevice": "On this device (notifications)",
+  "welcome.remindLater": "Add an email address or open Gunkly from your home screen to get reminders; you can set them up later under Settings, Notifications.",
+  "welcome.remindChange": "You can change this any time under Settings, Notifications.",
+  "invite.roleMemberHint": "Members see every chore, add and change chores, mark them done and get reminders.",
+  "invite.roleGuestHint": "Guests can only look: they see the chores and the calendar, but change nothing and get no reminders. For example a cleaner or a landlord.",
+  "invite.roleOwnerHint": "Owners can do what members do, and also invite people, change roles and the household settings, and delete the household."
 }

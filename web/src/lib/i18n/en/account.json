@@ -387,5 +387,20 @@
   "account.themeLabel": "Theme",
   "account.themeHintNow": "Applies at once, on this device only.",
   "push.privacyShort": "End-to-end encrypted, sent via your browser's push service.",
-  "push.howItWorks": "How this works"
+  "push.howItWorks": "How this works",
+  "ways.passwordHintEmail": "Used with your email address or username",
+  "tokens.apiLead": "Building something yourself?",
+  "tokens.apiLink": "API reference (OpenAPI)",
+  "audit.signup": "Account created",
+  "audit.email_verify": "Email address confirmed",
+  "audit.email_change": "Email address changed",
+  "audit.email_otp_enable": "Email codes turned on",
+  "audit.email_otp_disable": "Email codes turned off",
+  "audit.chore_delete": "Chore deleted",
+  "audit.chore_skip": "Chore skipped once",
+  "audit.completion_revert": "Completion undone",
+  "audit.owner_transfer": "Household ownership passed on",
+  "audit.account_delete": "Account deleted",
+  "audit.ai_suggest": "Chore suggestions asked of the AI",
+  "audit.admin_update_requested": "Update requested"
 }

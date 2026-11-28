@@ -24,7 +24,7 @@
   "admin.retention": "Bewaartermijn van gegevens",
   "admin.retentionHint": "Oudere items worden automatisch één keer per dag verwijderd.",
   "admin.auditRetention": "Auditlogboek bewaren (dagen)",
-  "admin.deliveryRetention": "Leveringslogboek bewaren (dagen)",
+  "admin.deliveryRetention": "Verstuurde herinneringen bewaren (dagen)",
   "admin.limitsHint": "Stel een waarde in op 0 om de ingebouwde standaard te herstellen.",
   "admin.limitDefault": "Standaard {n}",
   "admin.kinds": "Toegestane meldingsdiensten",

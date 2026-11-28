@@ -205,5 +205,15 @@
   "areas.newPlaceholder": "Neuer Bereich, z. B. Garage",
   "household.nameYou": "{name} (du)",
   "household.removeFor": "{name} entfernen",
-  "webhook.reviewOff": "Ausgeschaltet: {name} hat ihn erstellt und ist kein Eigentümer mehr. Schalte ihn wieder ein, wenn der Haushalt ihn noch braucht, oder lösche ihn."
+  "webhook.reviewOff": "Ausgeschaltet: {name} hat ihn erstellt und ist kein Eigentümer mehr. Schalte ihn wieder ein, wenn der Haushalt ihn noch braucht, oder lösche ihn.",
+  "welcome.step.reminders": "Erinnerungen",
+  "welcome.remindersTitle": "Wie möchtest du erinnert werden?",
+  "welcome.remindersHint": "Gunkly erinnert dich, wenn eine Aufgabe fällig ist. Wähle mindestens einen Weg, sonst siehst du Aufgaben nur, wenn du die App öffnest.",
+  "welcome.remindEmail": "Per E-Mail an {email}",
+  "welcome.remindDevice": "Auf diesem Gerät (Benachrichtigungen)",
+  "welcome.remindLater": "Füge eine E-Mail-Adresse hinzu oder öffne Gunkly vom Home-Bildschirm aus, um Erinnerungen zu bekommen; du kannst sie später unter Einstellungen, Benachrichtigungen einrichten.",
+  "welcome.remindChange": "Du kannst das jederzeit unter Einstellungen, Benachrichtigungen ändern.",
+  "invite.roleMemberHint": "Mitglieder sehen alle Aufgaben, legen sie an und ändern sie, haken sie ab und bekommen Erinnerungen.",
+  "invite.roleGuestHint": "Gäste können nur schauen: Sie sehen Aufgaben und Kalender, ändern aber nichts und bekommen keine Erinnerungen. Zum Beispiel eine Reinigungskraft oder ein Vermieter.",
+  "invite.roleOwnerHint": "Eigentümer können alles, was Mitglieder können, und dazu Leute einladen, Rollen und Haushaltseinstellungen ändern und den Haushalt löschen."
 }

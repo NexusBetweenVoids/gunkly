@@ -213,5 +213,6 @@
   "ai.fail.badResponse": "La réponse du modèle d’IA n’a pas pu être comprise. Réessaie ou reformule.",
   "ai.fail.server": "Le modèle d’IA a rencontré un problème. Réessaie plus tard.",
   "ai.fail.busy": "Le modèle d’IA est occupé avec d’autres requêtes. Réessaie dans un instant.",
-  "ai.fail.limit": "Tu as atteint la limite du jour pour les suggestions d’IA. Tu peux toujours ajouter des tâches toi-même."
+  "ai.fail.limit": "Tu as atteint la limite du jour pour les suggestions d’IA. Tu peux toujours ajouter des tâches toi-même.",
+  "reminder.defaultIs": "{preset}, par défaut du foyer"
 }

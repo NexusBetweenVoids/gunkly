@@ -387,5 +387,20 @@
   "account.themeLabel": "Tema",
   "account.themeHintNow": "Se aplica al instante, solo en este dispositivo.",
   "push.privacyShort": "Cifrado de extremo a extremo, enviado mediante el servicio push de tu navegador.",
-  "push.howItWorks": "Cómo funciona"
+  "push.howItWorks": "Cómo funciona",
+  "ways.passwordHintEmail": "Junto con tu correo o tu nombre de usuario",
+  "tokens.apiLead": "¿Construyes algo tú mismo?",
+  "tokens.apiLink": "Referencia de la API (OpenAPI)",
+  "audit.signup": "Cuenta creada",
+  "audit.email_verify": "Correo confirmado",
+  "audit.email_change": "Correo cambiado",
+  "audit.email_otp_enable": "Códigos por correo activados",
+  "audit.email_otp_disable": "Códigos por correo desactivados",
+  "audit.chore_delete": "Tarea eliminada",
+  "audit.chore_skip": "Tarea saltada una vez",
+  "audit.completion_revert": "Tarea hecha deshecha",
+  "audit.owner_transfer": "Propiedad del hogar transferida",
+  "audit.account_delete": "Cuenta eliminada",
+  "audit.ai_suggest": "Sugerencias de tareas pedidas a la IA",
+  "audit.admin_update_requested": "Actualización solicitada"
 }

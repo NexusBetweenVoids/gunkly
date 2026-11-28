@@ -110,7 +110,8 @@
   <section class="card stack" aria-labelledby="c-info">
     <h2 id="c-info" class="visually-hidden">{t('chore.details')}</h2>
     <p>
-      <span class="badge">{t(STATUS[c.status])}</span>
+      <!-- With a due date, "3 days overdue" or "Today" already says the status: the pill only where there is none. -->
+      {#if c.status === 'paused' || c.status === 'archived' || c.status === 'none'}<span class="badge">{t(STATUS[c.status])}</span>{/if}
       {#if c.status !== 'paused' && c.status !== 'archived' && c.status !== 'none'}<strong class:late={c.status === 'overdue'}>{dueText(c.dueDate)}</strong> <span class="muted">({fmt(c.dueDate, { dateStyle: 'full' })})</span>{/if}
       {#if paused}<br />{c.pausedIndefinitely ? t('chore.pausedForever') : t('chore.pausedUntil', { date: formatDate(new Date(c.pausedUntil!), { dateStyle: 'medium' }) })}{/if}
     </p>
@@ -160,7 +161,8 @@
             {:else}
               <Button variant="quiet" class="btn-icon" aria-label={t('chore.pause')} title={t('chore.pause')} onclick={() => (dlg = 'pause')}><Icon name="pause" /><span class="cap" aria-hidden="true">{t('chore.pause')}</span></Button>
             {/if}
-            <Button variant="quiet" class="btn-icon" aria-label={c.muted ? t('chore.unmute') : t('chore.mute')} title={c.muted ? t('chore.unmute') : t('chore.mute')} {busy} onclick={mute}><Icon name={c.muted ? 'bell' : 'bellOff'} /><span class="cap" aria-hidden="true">{c.muted ? t('chore.short.unmute') : t('chore.short.mute')}</span></Button>
+            <!-- Muting is for yourself among others; alone it equals turning reminders off (Pause, Edit). -->
+            {#if c.muted || members.filter((m) => m.role !== 'guest').length > 1}<Button variant="quiet" class="btn-icon" aria-label={c.muted ? t('chore.unmute') : t('chore.mute')} title={c.muted ? t('chore.unmute') : t('chore.mute')} {busy} onclick={mute}><Icon name={c.muted ? 'bell' : 'bellOff'} /><span class="cap" aria-hidden="true">{c.muted ? t('chore.short.unmute') : t('chore.short.mute')}</span></Button>{/if}
             <a class="btn btn-quiet btn-icon" href={href(`/chores/${id}/edit`)} aria-label={t('chore.edit')} title={t('chore.edit')}><Icon name="edit" /><span class="cap" aria-hidden="true">{t('chore.short.edit')}</span></a>
             <Button variant="quiet" class="btn-icon" aria-label={t('chore.archive')} title={t('chore.archive')} {busy} onclick={() => act(() => api<void>('POST', `${base}/chores/${id}/archive`).then(load), 'chore.archivedMsg')}><Icon name="archive" /><span class="cap" aria-hidden="true">{t('chore.archive')}</span></Button>
             {@render remove()}

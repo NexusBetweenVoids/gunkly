@@ -210,5 +210,6 @@
   "ai.fail.badResponse": "The AI model's answer couldn't be understood. Try again or rephrase.",
   "ai.fail.server": "The AI model ran into a problem. Try again later.",
   "ai.fail.busy": "The AI model is busy with other requests. Try again in a moment.",
-  "ai.fail.limit": "You've reached today's limit for AI suggestions. You can still add chores yourself."
+  "ai.fail.limit": "You've reached today's limit for AI suggestions. You can still add chores yourself.",
+  "reminder.defaultIs": "{preset}, the household's default"
 }

@@ -387,5 +387,20 @@
   "account.themeLabel": "Design",
   "account.themeHintNow": "Gilt sofort, nur auf diesem Gerät.",
   "push.privacyShort": "Ende-zu-Ende-verschlüsselt, zugestellt über den Push-Dienst deines Browsers.",
-  "push.howItWorks": "So funktioniert es"
+  "push.howItWorks": "So funktioniert es",
+  "ways.passwordHintEmail": "Zusammen mit deiner E-Mail-Adresse oder deinem Benutzernamen",
+  "tokens.apiLead": "Selbst etwas bauen?",
+  "tokens.apiLink": "API-Referenz (OpenAPI)",
+  "audit.signup": "Konto erstellt",
+  "audit.email_verify": "E-Mail-Adresse bestätigt",
+  "audit.email_change": "E-Mail-Adresse geändert",
+  "audit.email_otp_enable": "E-Mail-Codes eingeschaltet",
+  "audit.email_otp_disable": "E-Mail-Codes ausgeschaltet",
+  "audit.chore_delete": "Aufgabe gelöscht",
+  "audit.chore_skip": "Aufgabe einmal übersprungen",
+  "audit.completion_revert": "Erledigung rückgängig gemacht",
+  "audit.owner_transfer": "Eigentum am Haushalt übertragen",
+  "audit.account_delete": "Konto gelöscht",
+  "audit.ai_suggest": "KI um Aufgabenvorschläge gebeten",
+  "audit.admin_update_requested": "Update angefordert"
 }

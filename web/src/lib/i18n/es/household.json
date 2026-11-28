@@ -205,5 +205,15 @@
   "areas.newPlaceholder": "Nueva zona, p. ej. Garaje",
   "household.nameYou": "{name} (tú)",
   "household.removeFor": "Quitar a {name}",
-  "webhook.reviewOff": "Desactivado porque {name}, quien lo creó, ya no es propietario. Vuelve a activarlo si el hogar aún lo necesita, o elimínalo."
+  "webhook.reviewOff": "Desactivado porque {name}, quien lo creó, ya no es propietario. Vuelve a activarlo si el hogar aún lo necesita, o elimínalo.",
+  "welcome.step.reminders": "Recordatorios",
+  "welcome.remindersTitle": "¿Cómo quieres recibir los recordatorios?",
+  "welcome.remindersHint": "Gunkly te avisa cuando toca una tarea. Elige al menos una forma; si no, solo verás las tareas al abrir la app.",
+  "welcome.remindEmail": "Por correo a {email}",
+  "welcome.remindDevice": "En este dispositivo (notificaciones)",
+  "welcome.remindLater": "Añade un correo o abre Gunkly desde la pantalla de inicio para recibir recordatorios; puedes configurarlos más tarde en Ajustes, Notificaciones.",
+  "welcome.remindChange": "Puedes cambiarlo cuando quieras en Ajustes, Notificaciones.",
+  "invite.roleMemberHint": "Los miembros ven todas las tareas, las añaden y cambian, las marcan como hechas y reciben recordatorios.",
+  "invite.roleGuestHint": "Los invitados solo pueden mirar: ven las tareas y el calendario, pero no cambian nada ni reciben recordatorios. Por ejemplo, una persona de limpieza o el casero.",
+  "invite.roleOwnerHint": "Los propietarios hacen lo mismo que los miembros y además invitan, cambian roles y ajustes del hogar, y pueden eliminarlo."
 }

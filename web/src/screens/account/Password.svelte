@@ -41,7 +41,7 @@
 <MethodRow
   id="a-pw"
   name={t('field.password')}
-  hint={app.user?.hasPassword ? t('ways.passwordHint') : t('ways.passwordNone')}
+  hint={app.user?.hasPassword ? t(app.user.email ? 'ways.passwordHintEmail' : 'ways.passwordHint') : t('ways.passwordNone')}
   state={app.user?.hasPassword ? t('ways.on') : t('ways.notSet')}
   tone={app.user?.hasPassword ? 'ok' : ''}
   {open}

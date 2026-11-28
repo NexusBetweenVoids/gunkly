@@ -28,8 +28,9 @@ test('leaving as the only member asks to confirm deleting the household', async 
   const h = await world.household(u);
   const { page } = await u.open();
   await page.goto(`/households/${h.id}/data`);
-  await page.getByRole('region', { name: 'Leave household' }).getByRole('button', { name: 'Leave household' }).click();
-  await page.getByRole('dialog', { name: `Leave ${h.name}?` }).getByRole('button', { name: 'Leave household' }).click();
+  const card = page.getByRole('region', { name: 'Leave household' });
+  await expect(card).toContainText('permanently delete'); // said up front, not "until someone invites you again"
+  await card.getByRole('button', { name: 'Leave household' }).click();
 
   const del = page.getByRole('dialog', { name: `Delete ${h.name}?` });
   await expect(del).toContainText('permanently delete');

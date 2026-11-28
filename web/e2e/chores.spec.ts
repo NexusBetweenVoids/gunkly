@@ -142,8 +142,9 @@ test('chore detail: snooze, skip, pause/resume, archive, history revert', async 
   const { page } = await u.open();
   await page.goto(`/chores/${c.id}`);
   await expect(page.getByRole('heading', { level: 1, name: c.name })).toBeVisible();
-  const status = page.locator('.badge').first();
-  await expect(status).toHaveText('Due today');
+  // The status line: "Today" with the date (the pill only shows for paused and archived chores).
+  const status = page.getByRole('region', { name: 'Chore details' }).locator('p').first();
+  await expect(status).toContainText('Today');
 
   // Snooze (dialog defaults to tomorrow).
   await page.getByRole('button', { name: 'Snooze', exact: true }).click();
@@ -154,13 +155,13 @@ test('chore detail: snooze, skip, pause/resume, archive, history revert', async 
   // Skip once moves a week on.
   await page.getByRole('button', { name: 'Skip once' }).click();
   await expect(page.getByText('Skipped to the next date.')).toBeVisible();
-  await expect(status).not.toHaveText('Due today');
+  await expect(status).not.toContainText('Today');
 
   // Pause indefinitely, then resume.
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Pause indefinitely' }).click();
   await expect(page.getByText('Paused until you resume it.')).toBeVisible();
-  await expect(status).toHaveText('Paused');
+  await expect(status).toContainText('Paused');
   await page.getByRole('button', { name: 'Resume' }).click();
   await expect(page.getByText('Resumed.')).toBeVisible();
   await expect(page.getByText('Paused until you resume it.')).toHaveCount(0);
@@ -177,10 +178,10 @@ test('chore detail: snooze, skip, pause/resume, archive, history revert', async 
   // Archive and restore.
   await page.getByRole('button', { name: 'Archive' }).click();
   await expect(page.getByText('Archived.')).toBeVisible();
-  await expect(status).toHaveText('Archived');
+  await expect(status).toContainText('Archived');
   await page.getByRole('button', { name: 'Unarchive' }).click();
   await expect(page.getByText('Restored.')).toBeVisible();
-  await expect(status).not.toHaveText('Archived');
+  await expect(status).not.toContainText('Archived');
 });
 
 test('calendar month and week show the chore; arrow keys move the selection', async ({ world }) => {
@@ -398,7 +399,7 @@ test('the reminder time can be changed when editing chores in every reminder sta
   const none = await world.chore(u, h, { name: uniq('none '), reminderPreset: 'none' });
   await edit(none.id);
   await expect(field).toHaveCount(0);
-  await preset(/^Gentle/);
+  await preset(/^Gentle \(on the day\)$/); // not "Gentle (on the day), the household's default"
   await field.fill('11:30');
   await save();
   expect(await times(none.id)).toEqual([690]);

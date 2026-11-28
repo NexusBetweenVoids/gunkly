@@ -210,5 +210,6 @@
   "ai.fail.badResponse": "Die Antwort des KI-Modells konnte nicht verstanden werden. Versuche es erneut oder formuliere um.",
   "ai.fail.server": "Beim KI-Modell ist ein Problem aufgetreten. Versuche es später erneut.",
   "ai.fail.busy": "Das KI-Modell ist mit anderen Anfragen beschäftigt. Versuche es gleich noch einmal.",
-  "ai.fail.limit": "Du hast das heutige Limit für KI-Vorschläge erreicht. Du kannst Aufgaben weiterhin selbst hinzufügen."
+  "ai.fail.limit": "Du hast das heutige Limit für KI-Vorschläge erreicht. Du kannst Aufgaben weiterhin selbst hinzufügen.",
+  "reminder.defaultIs": "{preset}, Standard des Haushalts"
 }

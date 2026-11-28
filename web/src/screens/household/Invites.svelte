@@ -70,6 +70,8 @@
     }
     await load();
   }
+  // What the chosen role may do, so owners don't pick blind.
+  const roleHint = { member: 'invite.roleMemberHint', guest: 'invite.roleGuestHint', owner: 'invite.roleOwnerHint' } as const;
 </script>
 
 <section class="card" aria-labelledby="h-invites">
@@ -106,6 +108,7 @@
         </Field>
       {/if}
     </div>
+    <p class="hint" aria-live="polite">{t(roleHint[role])}</p>
     <div><Button type="submit" {busy}>{t('invite.create')}</Button></div>
   </form>
   <Alert message={err} />

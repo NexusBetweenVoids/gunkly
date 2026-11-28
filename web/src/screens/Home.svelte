@@ -124,15 +124,14 @@
       <button type="button" class="btn btn-quiet clear" aria-label={t('home.searchClear')} onclick={() => { setQ(''); document.getElementById('chore-search')?.focus(); }}>&times;</button>
     {/if}
   </div>
-  <div class="row toolbar">
-    {#if mineUseful}
+  {#if mineUseful}
+    <div class="row toolbar">
       <div role="group" aria-label={t('home.whose')} class="seg">
         <button type="button" class="btn btn-quiet" aria-pressed={!showMine} onclick={() => (mine = false)}>{t('home.everyone')}</button>
         <button type="button" class="btn btn-quiet" aria-pressed={showMine} onclick={() => (mine = true)}>{t('home.mine')}</button>
       </div>
-    {/if}
-    <label class="check"><input type="checkbox" bind:checked={archived} />{t('home.archived')}</label>
-  </div>
+    </div>
+  {/if}
   {#if areasOn && areas.length}
     <div role="group" aria-label={t('home.areas')} class="row chips">
       <button type="button" class="btn btn-quiet chip" aria-pressed={!area} onclick={() => (area = '')}>{t('home.allAreas')}</button>
@@ -157,6 +156,7 @@
   {#if !loaded}
     <p role="status" class="muted">{t('common.loading')}</p>
   {:else if archived}
+    <p class="archive-link"><button type="button" class="linkish" onclick={() => (archived = false)}><span aria-hidden="true">&lsaquo;</span> {t('home.backToCurrent')}</button></p>
     <section class="card mt-md">
       <h2>{t('home.archived')}</h2>
       {#if visible.length}<ul class="list">{#each visible as c (c.id)}{@render item(c)}{/each}</ul>{:else}<p class="muted">{t('home.empty.archived')}</p>{/if}
@@ -196,9 +196,30 @@
       {/if}
     </div>
   {/if}
+  <!-- Archived chores sit at the end, where people look once they have scrolled past the current ones. -->
+  {#if loaded && !archived}
+    <p class="archive-link end"><button type="button" class="linkish" onclick={() => (archived = true)}>{t('home.showArchived')}</button></p>
+  {/if}
 {/if}
 
 <style>
+  .archive-link {
+    margin-block: var(--space) 0;
+  }
+  .archive-link.end {
+    text-align: center;
+  }
+  .linkish {
+    padding: 4px 0;
+    min-block-size: var(--tap);
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
   .groups {
     display: grid;
     gap: var(--space);

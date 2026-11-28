@@ -119,6 +119,8 @@
 <section class="card" aria-labelledby="a-tokens">
   <h2 id="a-tokens">{t('tokens.title')}</h2>
   <p class="muted">{t('tokens.intro')}</p>
+  <!-- Developers look for the API reference here first. -->
+  <p class="hint">{t('tokens.apiLead')} <a href="https://github.com/NexusBetweenVoids/gunkly/blob/main/api/openapi.yaml" target="_blank" rel="noopener noreferrer">{t('tokens.apiLink')}</a></p>
   <div aria-live="polite"><Alert message={err} /></div>
   {#if tokens.length === 0}
     <p class="muted">{t('tokens.none')}</p>

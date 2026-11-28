@@ -210,5 +210,6 @@
   "ai.fail.badResponse": "Het antwoord van het AI-model was niet te begrijpen. Probeer het opnieuw of formuleer het anders.",
   "ai.fail.server": "Het AI-model kreeg een probleem. Probeer het later opnieuw.",
   "ai.fail.busy": "Het AI-model is bezig met andere verzoeken. Probeer het zo opnieuw.",
-  "ai.fail.limit": "Je hebt de limiet voor AI-suggesties van vandaag bereikt. Je kunt nog steeds zelf taken toevoegen."
+  "ai.fail.limit": "Je hebt de limiet voor AI-suggesties van vandaag bereikt. Je kunt nog steeds zelf taken toevoegen.",
+  "reminder.defaultIs": "{preset}, standaard van het huishouden"
 }

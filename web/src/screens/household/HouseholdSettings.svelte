@@ -173,6 +173,8 @@
     }
   }
   const me = $derived(members.find((m) => m.userId === app.user?.id));
+  // Nobody else who can use the household (guests can't): leaving deletes it, so say so up front.
+  const lastOne = $derived(!members.some((m) => m.userId !== app.user?.id && m.role !== 'guest'));
 </script>
 
 {#if loadErr}
@@ -181,7 +183,7 @@
   {#if group === 'general'}
     {#if isOwner}
       <section class="card" aria-labelledby="h-settings">
-        <h2 id="h-settings">{t('household.group.general')}</h2>
+        <h2 id="h-settings" class="phone-repeat">{t('household.group.general')}</h2>
         <form class="stack" onsubmit={save}>
           <Field label={t('household.name')} bind:value={name} required maxlength={100} />
           <TimeZone bind:value={timezone} error={tzErr} />
@@ -263,9 +265,9 @@
 
     <section class="card" aria-labelledby="h-leave">
       <h2 id="h-leave">{t('household.leave')}</h2>
-      <p class="muted">{t('household.leaveWarn')}</p>
+      <p class="muted">{lastOne ? t('household.leaveDeleteWarn') : t('household.leaveWarn')}</p>
       <div aria-live="polite"><Alert message={leaveErr} /></div>
-      <Button variant="danger" onclick={() => (confirmLeave = true)}>{t('household.leave')}</Button>
+      <Button variant="danger" onclick={() => (lastOne ? (confirmDelete = true) : (confirmLeave = true))}>{t('household.leave')}</Button>
     </section>
   {/if}
 

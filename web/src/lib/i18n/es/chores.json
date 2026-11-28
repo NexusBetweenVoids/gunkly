@@ -213,5 +213,6 @@
   "ai.fail.badResponse": "No se ha podido entender la respuesta del modelo de IA. Inténtalo de nuevo o reformula el texto.",
   "ai.fail.server": "El modelo de IA ha tenido un problema. Inténtalo de nuevo más tarde.",
   "ai.fail.busy": "El modelo de IA está ocupado con otras solicitudes. Inténtalo de nuevo en un momento.",
-  "ai.fail.limit": "Has alcanzado el límite de sugerencias de IA de hoy. Aún puedes añadir tareas tú mismo."
+  "ai.fail.limit": "Has alcanzado el límite de sugerencias de IA de hoy. Aún puedes añadir tareas tú mismo.",
+  "reminder.defaultIs": "{preset}, predeterminado del hogar"
 }

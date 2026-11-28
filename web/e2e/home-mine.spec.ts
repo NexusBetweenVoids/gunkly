@@ -27,10 +27,10 @@ test('Mine shows only chores assigned to you; the switch appears once someone el
   await expect(page.getByRole('link', { name: open.name })).toHaveCount(0); // unassigned is not "mine"
 
   // Archived keeps the switch (and Mine) in place; back on the active list Mine still applies.
-  await page.getByRole('checkbox', { name: 'Archived' }).check();
+  await page.getByRole('button', { name: 'Show archived chores' }).click();
   await expect(page.getByText('No archived chores.')).toBeVisible();
   await expect(toggle.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('checkbox', { name: 'Archived' }).uncheck();
+  await page.getByRole('button', { name: 'Back to current chores' }).click();
   await expect(page.getByRole('link', { name: mine.name })).toBeVisible();
   await expect(toggle.getByRole('button', { name: 'Mine' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('link', { name: theirs.name })).toHaveCount(0);

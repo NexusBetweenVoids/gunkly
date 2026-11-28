@@ -232,5 +232,7 @@
   "err.self_target": "Dein eigenes Konto löschst du unter Einstellungen, Deine Daten.",
   "err.admin_delete_target": "Administratorkonten lassen sich hier nicht löschen.",
   "err.second_factor_required": "Füge deinem Konto zuerst einen Passkey oder Zwei-Faktor-Authentifizierung hinzu.",
-  "err.username_taken": "Dieser Benutzername ist vergeben. Versuche einen anderen."
+  "err.username_taken": "Dieser Benutzername ist vergeben. Versuche einen anderen.",
+  "home.showArchived": "Archivierte Aufgaben anzeigen",
+  "home.backToCurrent": "Zurück zu den aktuellen Aufgaben"
 }

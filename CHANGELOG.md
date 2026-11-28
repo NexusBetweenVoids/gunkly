@@ -4,6 +4,28 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-11-28
+
+Small changes from a walkthrough of every screen with ten different kinds of users.
+
+### Changed
+
+- Setup asks how you want to be reminded (email, pre-ticked once your address is confirmed, and this device), so a new account no longer starts with no reminders at all.
+- Add and edit chore: "Who can do it" is left out while you are the only one in the household who can do chores; the reminder row names the plan behind the household default (for example "Gentle (on the day), the household's default").
+- Chore page: no grey status pill next to "3 days overdue" or "Today", which already say it; "Mute reminders for me" is left out while you are alone in the household.
+- Home: the Archived checkbox is now a "Show archived chores" link under the list, with "Back to current chores" in the archived view.
+- Invites: one line explains what the chosen role (member, guest, owner) may do.
+- Leave household: when you are the last member, the card and the confirmation say straight away that leaving deletes the household.
+- Access tokens link the API reference (OpenAPI).
+- Sign-in & security: the password row says it is used with your email address or username, when you have an email address.
+- Household settings on phones: the General card no longer repeats the page title.
+- The example text in an empty chore name is no longer bold, so it doesn't look typed in.
+- Dutch: "verstuurde herinneringen" instead of "leveringslogboek"; French: "heures de silence" instead of "heures calmes".
+
+### Fixed
+
+- Your activity log showed some events by their internal name (for example "signup"); every event now has a label in all five languages.
+
 ## [0.14.1] - 2026-11-28
 
 ### Changed

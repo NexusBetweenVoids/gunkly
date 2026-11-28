@@ -240,5 +240,7 @@
   "err.self_target": "Elimina tu propia cuenta en Ajustes, Tus datos.",
   "err.admin_delete_target": "Las cuentas de administrador no se pueden eliminar aquí.",
   "err.second_factor_required": "Primero añade una llave de acceso o el inicio de sesión en dos pasos a tu cuenta.",
-  "err.username_taken": "Ese nombre de usuario ya está en uso. Prueba con otro."
+  "err.username_taken": "Ese nombre de usuario ya está en uso. Prueba con otro.",
+  "home.showArchived": "Mostrar tareas archivadas",
+  "home.backToCurrent": "Volver a las tareas actuales"
 }
