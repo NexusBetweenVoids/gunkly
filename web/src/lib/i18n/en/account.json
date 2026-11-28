@@ -10,9 +10,7 @@
   "account.timeZone": "Time zone",
   "account.timeZoneHousehold": "Same as the household",
   "account.timeZoneHint": "Used for your personal quiet hours and for what counts as today in the app (due today, overdue, the calendar). Due dates and reminder times stay in each household's time zone.",
-  "account.timeZoneUse": "Use {zone}, this device's time zone",
   "account.theme": "Appearance",
-  "account.themeHint": "Saved on this device only.",
   "password.confirm": "Confirm new password",
   "password.mismatch": "The passwords don't match.",
   "password.change": "Change password",
@@ -384,5 +382,10 @@
   "quietHours.off": "Hold your reminders overnight or at other set times.",
   "audit.admin_user_delete": "Account deleted by you as administrator",
   "notif.verifyFirst": "Confirm your email address first; then you can turn on reminders on this device and in messaging apps.",
-  "profile.usernameHint": "You can sign in with this or your email address. Members of your households see it. 2-32 letters, digits, dots, dashes or underscores."
+  "profile.usernameHint": "You can sign in with this or your email address. Members of your households see it. 2-32 letters, digits, dots, dashes or underscores.",
+  "account.timeZoneUseShort": "Use this device's zone ({zone})",
+  "account.themeLabel": "Theme",
+  "account.themeHintNow": "Applies at once, on this device only.",
+  "push.privacyShort": "End-to-end encrypted, sent via your browser's push service.",
+  "push.howItWorks": "How this works"
 }

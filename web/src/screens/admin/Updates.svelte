@@ -93,7 +93,7 @@
 </script>
 
 <section class="card stack" aria-labelledby="ad-updates">
-  <h2 id="ad-updates">{t('updates.title')}</h2>
+  <h2 id="ad-updates" class="phone-repeat">{t('updates.title')}</h2>
   <div class="live" aria-live="polite"><Alert message={err} /></div>
   {#if u}
     <div class="stack-sm">

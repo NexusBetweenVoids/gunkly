@@ -10,9 +10,7 @@
   "account.timeZone": "Tijdzone",
   "account.timeZoneHousehold": "Gelijk aan het huishouden",
   "account.timeZoneHint": "Wordt gebruikt voor je persoonlijke stille uren en voor wat in de app als vandaag telt (vandaag aan de beurt, te laat, de agenda). Vervaldatums en herinneringstijden blijven in de tijdzone van elk huishouden.",
-  "account.timeZoneUse": "Gebruik {zone}, de tijdzone van dit apparaat",
   "account.theme": "Weergave",
-  "account.themeHint": "Alleen op dit apparaat opgeslagen.",
   "password.confirm": "Nieuw wachtwoord bevestigen",
   "password.mismatch": "De wachtwoorden komen niet overeen.",
   "password.change": "Wachtwoord wijzigen",
@@ -384,5 +382,10 @@
   "quietHours.off": "Houd je herinneringen ’s nachts of op andere vaste tijden tegen.",
   "audit.admin_user_delete": "Account door jou als beheerder verwijderd",
   "notif.verifyFirst": "Bevestig eerst je e-mailadres; daarna kun je herinneringen op dit apparaat en in berichtenapps aanzetten.",
-  "profile.usernameHint": "Je kunt hiermee of met je e-mailadres inloggen. Leden van je huishoudens zien hem. 2-32 letters, cijfers, punten, streepjes of underscores."
+  "profile.usernameHint": "Je kunt hiermee of met je e-mailadres inloggen. Leden van je huishoudens zien hem. 2-32 letters, cijfers, punten, streepjes of underscores.",
+  "account.timeZoneUseShort": "Tijdzone van dit apparaat gebruiken ({zone})",
+  "account.themeLabel": "Thema",
+  "account.themeHintNow": "Direct toegepast, alleen op dit apparaat.",
+  "push.privacyShort": "End-to-end versleuteld, verstuurd via de pushdienst van je browser.",
+  "push.howItWorks": "Hoe dit werkt"
 }

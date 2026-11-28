@@ -10,9 +10,7 @@
   "account.timeZone": "Zeitzone",
   "account.timeZoneHousehold": "Wie der Haushalt",
   "account.timeZoneHint": "Gilt für deine persönlichen Ruhezeiten und dafür, was in der App als heute gilt (heute fällig, überfällig, Kalender). Fälligkeitsdaten und Erinnerungszeiten bleiben in der Zeitzone des jeweiligen Haushalts.",
-  "account.timeZoneUse": "{zone} verwenden, die Zeitzone dieses Geräts",
   "account.theme": "Darstellung",
-  "account.themeHint": "Wird nur auf diesem Gerät gespeichert.",
   "password.confirm": "Neues Passwort bestätigen",
   "password.mismatch": "Die Passwörter stimmen nicht überein.",
   "password.change": "Passwort ändern",
@@ -368,7 +366,7 @@
   "verdict.emailCodes": "E-Mail-Codes",
   "verdict.ssoDetail": "Dein Anbieter prüft, dass du es bist. Mit einem Passkey hast du einen zweiten Weg zur Anmeldung.",
   "verdict.emailDetail": "E-Mail-Codes sind nur so sicher wie dein Postfach. Ein Passkey oder eine Authenticator-App ist stärker.",
-  "notif.waysTitle": "Wege für Erinnerungen",
+  "notif.waysTitle": "So bekommst du Erinnerungen",
   "notif.none": "Du bekommst gerade keine Erinnerungen",
   "notif.noneDetail": "Schalte unten mindestens einen Weg ein. Aufgaben erscheinen so oder so unter Start.",
   "notif.some": "Du bekommst Erinnerungen {list}",
@@ -384,5 +382,10 @@
   "quietHours.off": "Halte deine Erinnerungen nachts oder zu anderen festen Zeiten zurück.",
   "audit.admin_user_delete": "Konto von dir als Administrator gelöscht",
   "notif.verifyFirst": "Bestätige zuerst deine E-Mail-Adresse; danach kannst du Erinnerungen auf diesem Gerät und in Messenger-Apps einschalten.",
-  "profile.usernameHint": "Damit oder mit deiner E-Mail-Adresse kannst du dich anmelden. Mitglieder deiner Haushalte sehen ihn. 2-32 Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche."
+  "profile.usernameHint": "Damit oder mit deiner E-Mail-Adresse kannst du dich anmelden. Mitglieder deiner Haushalte sehen ihn. 2-32 Buchstaben, Ziffern, Punkte, Binde- oder Unterstriche.",
+  "account.timeZoneUseShort": "Zeitzone dieses Geräts verwenden ({zone})",
+  "account.themeLabel": "Design",
+  "account.themeHintNow": "Gilt sofort, nur auf diesem Gerät.",
+  "push.privacyShort": "Ende-zu-Ende-verschlüsselt, zugestellt über den Push-Dienst deines Browsers.",
+  "push.howItWorks": "So funktioniert es"
 }

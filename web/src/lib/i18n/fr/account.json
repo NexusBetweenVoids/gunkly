@@ -10,9 +10,7 @@
   "account.timeZone": "Fuseau horaire",
   "account.timeZoneHousehold": "Le même que le foyer",
   "account.timeZoneHint": "Utilisé pour tes heures calmes personnelles et pour déterminer ce qui compte comme aujourd’hui dans l’application (à faire aujourd’hui, en retard, calendrier). Les échéances et les heures de rappel restent dans le fuseau horaire de chaque foyer.",
-  "account.timeZoneUse": "Utiliser {zone}, le fuseau horaire de cet appareil",
   "account.theme": "Apparence",
-  "account.themeHint": "Enregistrée sur cet appareil uniquement.",
   "password.confirm": "Confirmer le nouveau mot de passe",
   "password.mismatch": "Les mots de passe ne correspondent pas.",
   "password.change": "Changer le mot de passe",
@@ -388,5 +386,10 @@
   "quietHours.off": "Retiens tes rappels la nuit ou à d’autres heures fixes.",
   "audit.admin_user_delete": "Compte supprimé par toi en tant qu’administrateur",
   "notif.verifyFirst": "Confirme d’abord ton adresse e-mail ; tu pourras ensuite activer les rappels sur cet appareil et dans les messageries.",
-  "profile.usernameHint": "Tu peux te connecter avec ce nom ou ton adresse e-mail. Les membres de tes foyers le voient. 2 à 32 lettres, chiffres, points, tirets ou tirets bas."
+  "profile.usernameHint": "Tu peux te connecter avec ce nom ou ton adresse e-mail. Les membres de tes foyers le voient. 2 à 32 lettres, chiffres, points, tirets ou tirets bas.",
+  "account.timeZoneUseShort": "Utiliser le fuseau de cet appareil ({zone})",
+  "account.themeLabel": "Thème",
+  "account.themeHintNow": "S’applique tout de suite, sur cet appareil seulement.",
+  "push.privacyShort": "Chiffré de bout en bout, envoyé via le service push de ton navigateur.",
+  "push.howItWorks": "Comment ça marche"
 }

@@ -308,5 +308,6 @@
   "admin.deleteConfirmLabel": "Type their username ({username}) to confirm",
   "admin.deleteConfirm": "Delete account permanently",
   "admin.deleted": "Account deleted.",
-  "admin.deleteMismatch": "That doesn't match their username."
+  "admin.deleteMismatch": "That doesn't match their username.",
+  "admin.roleAdmin": "Admin"
 }

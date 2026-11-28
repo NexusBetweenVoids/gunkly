@@ -6,7 +6,7 @@
   import { failure } from '../../lib/errors';
   import { available, languageName, locale, t, useLanguage, type Key } from '../../lib/i18n';
   import { localZone, zones } from '../../lib/zones';
-  import { app } from '../../lib/session.svelte';
+  import { app, currentHousehold } from '../../lib/session.svelte';
   import { applyTheme, storedTheme, type Theme } from '../../lib/theme';
   import { toast } from '../../lib/toast.svelte';
   import type { Me } from '../../lib/types';
@@ -33,6 +33,8 @@
 
   // The saved zone is always selectable, even if this browser's list lacks it.
   const zoneList = u.timeZone && !zones.includes(u.timeZone) ? [u.timeZone, ...zones] : zones;
+  // The zone in effect: the chosen one, else the household's. No offer to switch to the zone already in use.
+  const effectiveZone = $derived(timeZone || currentHousehold()?.timezone || '');
 
   async function save(e: SubmitEvent): Promise<void> {
     e.preventDefault();
@@ -46,7 +48,6 @@
         weekStart: weekStart === '' ? null : Number(weekStart),
         timeZone: timeZone === '' ? null : timeZone,
       });
-      applyTheme(theme);
       if (useLanguage(app.user.locale)) return; // reloads in the new language
       toast(t('common.saved'));
     } catch (x) {
@@ -94,17 +95,38 @@
         </select>
       {/snippet}
     </Field>
-    {#if timeZone !== localZone && zoneList.includes(localZone)}
-      <div><Button type="button" variant="quiet" onclick={() => (timeZone = localZone)}>{t('account.timeZoneUse', { zone: localZone })}</Button></div>
+    {#if effectiveZone !== localZone && zoneList.includes(localZone)}
+      <p class="hint zone-use"><button type="button" class="linkish" onclick={() => (timeZone = localZone)}>{t('account.timeZoneUseShort', { zone: localZone })}</button></p>
     {/if}
-    <Field label={t('account.theme')} hint={t('account.themeHint')}>
-      {#snippet children({ id, describedby })}
-        <select {id} bind:value={theme} aria-describedby={describedby}>
-          {#each themes as x (x.v)}<option value={x.v}>{t(x.k)}</option>{/each}
-        </select>
-      {/snippet}
-    </Field>
     <Alert message={err} />
     <div><Button type="submit" {busy}>{t('common.save')}</Button></div>
   </form>
 </section>
+
+<!-- Appearance is stored in this browser and applies at once: no Save, so it gets its own card. -->
+<section class="card" aria-labelledby="a-appearance">
+  <h2 id="a-appearance">{t('account.theme')}</h2>
+  <Field label={t('account.themeLabel')} hint={t('account.themeHintNow')}>
+    {#snippet children({ id, describedby })}
+      <select {id} bind:value={theme} aria-describedby={describedby} onchange={() => applyTheme(theme)}>
+        {#each themes as x (x.v)}<option value={x.v}>{t(x.k)}</option>{/each}
+      </select>
+    {/snippet}
+  </Field>
+</section>
+
+<style>
+  .zone-use {
+    margin-block-start: -8px;
+  }
+  .linkish {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+</style>

@@ -308,5 +308,6 @@
   "admin.deleteConfirmLabel": "Typ de gebruikersnaam ({username}) om te bevestigen",
   "admin.deleteConfirm": "Account definitief verwijderen",
   "admin.deleted": "Account verwijderd.",
-  "admin.deleteMismatch": "Dat is niet de gebruikersnaam van dit account."
+  "admin.deleteMismatch": "Dat is niet de gebruikersnaam van dit account.",
+  "admin.roleAdmin": "Beheerder"
 }

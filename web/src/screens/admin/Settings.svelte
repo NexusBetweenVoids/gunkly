@@ -188,11 +188,11 @@
     <form class="stack" onsubmit={save}>
       {#if part === 'limits'}
         <div class="limits-head">
-          <h2 id="ad-{part}">{title}</h2>
+          <h2 id="ad-{part}" class="phone-repeat">{title}</h2>
           {#if changedCount}<span class="muted">{t('admin.limitsChanged', { count: changedCount })}</span>{/if}
         </div>
       {:else}
-        <h2 id="ad-{part}">{title}</h2>
+        <h2 id="ad-{part}" class="phone-repeat">{title}</h2>
       {/if}
       {#if part === 'signin'}
         <div class="stack-sm">
@@ -266,7 +266,7 @@
       {@render saveRow()}
     </form>
   {:else}
-    <h2 id="ad-{part}">{title}</h2>
+    <h2 id="ad-{part}" class="phone-repeat">{title}</h2>
     <Alert message={err} />
     {#if !err}<p role="status" class="muted">{t('common.loading')}</p>{/if}
   {/if}

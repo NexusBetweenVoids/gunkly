@@ -1,6 +1,6 @@
 <script lang="ts">
   // One chore in a list (Home groups, the Calendar day). Phone: a round check
-  // button at the start and two lines (name; area · status · turn · avatars).
+  // button at the start and two lines (name · avatars; area · status · turn).
   // Wider screens: the meta line, the avatars, then a Done button whose weight
   // follows urgency (filled for overdue and today, quiet otherwise).
   import { href } from '../lib/base';
@@ -44,10 +44,12 @@
 
 <li class="chore" class:late>
   <a class="chore-main" href={href(`/chores/${c.id}`)}>
-    <span class="name">{c.name}</span>
+    <span class="line1">
+      <span class="name">{c.name}</span>
+      {#if names.length}<span class="who-inline"><Initials {names} /></span>{/if}
+    </span>
     <span class="meta">
       {#if area}<span>{area}</span><span class="sep" aria-hidden="true">&middot;</span>{/if}<span class="status">{status}</span>{#if turn}<span class="sep" aria-hidden="true">&middot;</span><span>{t('chore.turnOf', { name: turn })}</span>{/if}
-      {#if names.length}<span class="who-inline"><Initials {names} /></span>{/if}
     </span>
   </a>
   {#if names.length}<span class="who"><Initials {names} /></span>{/if}
@@ -75,6 +77,21 @@
   }
   .name {
     font-weight: 600;
+  }
+  /* Phones: the avatars sit at the end of the name line, so a long status line (German, Dutch)
+     never pushes them onto a third line. */
+  .line1 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-inline-size: 0;
+  }
+  .line1 .name {
+    min-inline-size: 0;
+  }
+  .line1 .who-inline {
+    flex: none;
+    margin-inline-start: auto;
   }
   .meta {
     display: flex;

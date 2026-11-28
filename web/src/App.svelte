@@ -330,6 +330,23 @@
     background: var(--surface-2);
     font-weight: 600;
   }
+  /* Header: Administration is a link (underlined while you are there), Sign out a quiet text
+     button, so the two no longer look like a pair of buttons. */
+  .links a[aria-current='page'] {
+    background: none;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 6px;
+  }
+  .links :global(.btn-quiet) {
+    background: none;
+    color: var(--text-2);
+    font-weight: 500;
+  }
+  .links :global(.btn-quiet:hover) {
+    color: var(--text);
+    text-decoration: underline;
+  }
   main {
     max-inline-size: 960px;
     margin-inline: auto;

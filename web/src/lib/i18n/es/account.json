@@ -10,9 +10,7 @@
   "account.timeZone": "Zona horaria",
   "account.timeZoneHousehold": "La misma que el hogar",
   "account.timeZoneHint": "Se usa para tus horas de silencio personales y para lo que cuenta como hoy en la aplicación (vence hoy, vencidas, calendario). Las fechas de vencimiento y las horas de los recordatorios siguen la zona horaria de cada hogar.",
-  "account.timeZoneUse": "Usar {zone}, la zona horaria de este dispositivo",
   "account.theme": "Apariencia",
-  "account.themeHint": "Se guarda solo en este dispositivo.",
   "password.confirm": "Confirmar nueva contraseña",
   "password.mismatch": "Las contraseñas no coinciden.",
   "password.change": "Cambiar contraseña",
@@ -384,5 +382,10 @@
   "quietHours.off": "Retén tus recordatorios por la noche o en otras horas fijas.",
   "audit.admin_user_delete": "Cuenta eliminada por ti como administrador",
   "notif.verifyFirst": "Primero confirma tu dirección de correo; después podrás activar los recordatorios en este dispositivo y en las apps de mensajería.",
-  "profile.usernameHint": "Puedes iniciar sesión con este nombre o con tu correo. Los miembros de tus hogares lo ven. De 2 a 32 letras, cifras, puntos, guiones o guiones bajos."
+  "profile.usernameHint": "Puedes iniciar sesión con este nombre o con tu correo. Los miembros de tus hogares lo ven. De 2 a 32 letras, cifras, puntos, guiones o guiones bajos.",
+  "account.timeZoneUseShort": "Usar la zona de este dispositivo ({zone})",
+  "account.themeLabel": "Tema",
+  "account.themeHintNow": "Se aplica al instante, solo en este dispositivo.",
+  "push.privacyShort": "Cifrado de extremo a extremo, enviado mediante el servicio push de tu navegador.",
+  "push.howItWorks": "Cómo funciona"
 }

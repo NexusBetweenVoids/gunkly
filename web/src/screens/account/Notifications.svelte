@@ -120,8 +120,12 @@
         {#if !supported}
           <p class="hint" data-testid="push-unsupported">{ios ? t('push.iosSteps') : secure() ? t('push.unsupported') : t('push.insecure')}</p>
         {:else if pushLoaded && !here}
-          <!-- Before turning it on: what the browser vendor can see. -->
-          <p class="hint">{t('push.privacy')}</p>
+          <!-- Before turning it on: what the browser vendor can see (short, with the details one tap away). -->
+          <p class="hint">{t('push.privacyShort')}</p>
+          <details class="how">
+            <summary>{t('push.howItWorks')}</summary>
+            <p class="hint">{t('push.privacy')}</p>
+          </details>
         {/if}
         <div aria-live="polite"><Alert message={pushErr} /></div>
       {/snippet}
@@ -190,6 +194,15 @@
 <Deliveries path="/account/deliveries" title={t('delivery.personalTitle')} id="me" />
 
 <style>
+  .how summary {
+    color: var(--accent);
+    font-weight: 600;
+    cursor: pointer;
+    inline-size: fit-content;
+  }
+  .how p {
+    margin-block-start: 6px;
+  }
   .methods {
     margin-block-start: 4px;
   }

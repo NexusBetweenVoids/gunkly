@@ -58,7 +58,7 @@
       ]);
       // Whether Mine is offered is decided on the active list only, so the toggle (and the Archived box beside
       // it) stays put while archived chores are shown, and the choice carries over between the two lists.
-      if (!arch) mineUseful = c.some((x) => !mineOk(x));
+      if (!arch) mineUseful = m.length > 1 && c.some((x) => !mineOk(x)); // alone, every chore is yours anyway
       [chores, areas, members] = [c, a, m];
     } catch (x) {
       err = failure(x).message;
@@ -74,9 +74,9 @@
     mine = false; // a new household starts on Everyone
     mineUseful = false;
   });
-  // "Mine" (assigned to me or to anyone) only differs from Everyone when someone else has a chore of their own.
-  // For a chore that takes turns, only the person whose turn it is.
-  const mineOk = (c: Chore) => (c.rotation ? c.turnUserId === app.user?.id : !c.assignees.length || c.assignees.includes(app.user?.id ?? ''));
+  // "Mine": chores assigned to me (unassigned ones are not). For a chore that takes turns, only while it is my turn.
+  // Offered once the household has someone else in it and some chore is not mine.
+  const mineOk = (c: Chore) => (c.rotation ? c.turnUserId === app.user?.id : c.assignees.includes(app.user?.id ?? ''));
   const showMine = $derived(mine && mineUseful);
   $effect(() => {
     if (loaded && !mineUseful) mine = false;

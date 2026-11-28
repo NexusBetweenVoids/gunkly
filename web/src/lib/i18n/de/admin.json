@@ -308,5 +308,6 @@
   "admin.deleteConfirmLabel": "Gib zur Bestätigung den Benutzernamen ({username}) ein",
   "admin.deleteConfirm": "Konto endgültig löschen",
   "admin.deleted": "Konto gelöscht.",
-  "admin.deleteMismatch": "Das ist nicht der Benutzername dieses Kontos."
+  "admin.deleteMismatch": "Das ist nicht der Benutzername dieses Kontos.",
+  "admin.roleAdmin": "Admin"
 }

@@ -196,6 +196,18 @@ a.btn {
   color: var(--text-2);
 }
 
+/* A card title that only repeats the page title above it on phones (the group name is
+   the page title there): hidden from sight on phones, still read by screen readers. */
+@media (max-width: 47.99rem) {
+  .phone-repeat {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 .visually-hidden {
   position: absolute;
   inline-size: 1px;

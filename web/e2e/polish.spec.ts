@@ -10,18 +10,18 @@ test('header menu on phones: keyboard open, arrow keys, Escape returns focus', a
   const nav = page.getByRole('navigation', { name: 'Main' });
   const menu = nav.getByRole('button', { name: 'Menu' });
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
-  await expect(nav.getByRole('link', { name: 'Admin' })).toBeHidden();
+  await expect(nav.getByRole('link', { name: 'Administration', exact: true })).toBeHidden();
   const bar = await nav.boundingBox();
   expect(bar!.height).toBeLessThan(70); // one calm row
 
   await menu.focus();
   await page.keyboard.press('Enter');
   await expect(menu).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav.getByRole('link', { name: 'Admin' })).toBeFocused();
+  await expect(nav.getByRole('link', { name: 'Administration', exact: true })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(nav.getByRole('button', { name: 'Sign out' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(nav.getByRole('link', { name: 'Admin' })).toBeFocused();
+  await expect(nav.getByRole('link', { name: 'Administration', exact: true })).toBeFocused();
   await expect(nav.getByRole('link', { name: 'New household' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
@@ -32,7 +32,7 @@ test('header menu on phones: keyboard open, arrow keys, Escape returns focus', a
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
-  await (await headerItem(page, 'link', 'Admin')).click();
+  await (await headerItem(page, 'link', 'Administration')).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
 });
@@ -49,7 +49,7 @@ test('header menu mirrors in RTL', async ({ world }, info) => {
   const menu = nav.getByRole('button', { name: 'Menu' });
   await menu.click();
   const b = await menu.boundingBox();
-  const p = await nav.getByRole('link', { name: 'Admin' }).boundingBox();
+  const p = await nav.getByRole('link', { name: 'Administration', exact: true }).boundingBox();
   expect(b!.x).toBeLessThan(100); // the button sits at the inline start edge in RTL
   expect(p!.x).toBeLessThan(150);
 });

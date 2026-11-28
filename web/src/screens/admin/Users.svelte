@@ -114,14 +114,14 @@
 </script>
 
 <section class="card" aria-labelledby="ad-users">
-  <h2 id="ad-users">{t('admin.users')}</h2>
+  <h2 id="ad-users" class="phone-repeat">{t('admin.users')}</h2>
   <Alert message={err} />
   <ul class="list">
     {#each users as u (u.id)}
       <li>
         <span>
           <strong>{u.displayName}</strong>
-          {#if u.isAdmin}<span class="badge">{t('nav.admin')}</span>{/if}
+          {#if u.isAdmin}<span class="badge">{t('admin.roleAdmin')}</span>{/if}
           <br /><span class="muted meta">{u.username}{u.email ? ` · ${u.email}` : ''} · {t('admin.lastActive', { date: formatDate(new Date(u.lastActiveAt), { dateStyle: 'medium' }) })}</span>
         </span>
         {#if !u.isAdmin && u.id !== app.user?.id}
