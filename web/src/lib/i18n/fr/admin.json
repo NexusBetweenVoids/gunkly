@@ -315,10 +315,8 @@
   "admin.colName": "Nom",
   "admin.colLastActive": "Dernière activité",
   "admin.colActions": "Actions",
-  "admin.noEmail": "Pas d'adresse e-mail",
   "admin.pages": "Pages",
   "admin.pagePrev": "Précédent",
   "admin.pageNext": "Suivant",
-  "admin.pageOf": "Page {page} sur {pages}",
-  "admin.colEmail": "E-mail"
+  "admin.pageOf": "Page {page} sur {pages}"
 }

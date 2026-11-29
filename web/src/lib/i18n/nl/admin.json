@@ -315,10 +315,8 @@
   "admin.colName": "Naam",
   "admin.colLastActive": "Laatst actief",
   "admin.colActions": "Acties",
-  "admin.noEmail": "Geen e-mailadres",
   "admin.pages": "Pagina's",
   "admin.pagePrev": "Vorige",
   "admin.pageNext": "Volgende",
-  "admin.pageOf": "Pagina {page} van {pages}",
-  "admin.colEmail": "E-mail"
+  "admin.pageOf": "Pagina {page} van {pages}"
 }

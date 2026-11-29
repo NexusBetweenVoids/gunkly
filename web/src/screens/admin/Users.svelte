@@ -137,11 +137,11 @@
     {#if matches.length}{t('admin.usersShown', { from: (current - 1) * PAGE + 1, to: (current - 1) * PAGE + shown.length, total: matches.length })}{:else if query.trim()}{t('admin.noMatch')}{/if}
   </p>
   {#if shown.length}
+    <div class="table-box">
     <table class="users" aria-labelledby="ad-users">
       <thead>
         <tr>
           <th scope="col">{t('admin.colName')}</th>
-          <th scope="col">{t('admin.colEmail')}</th>
           <th scope="col">{t('admin.colLastActive')}</th>
           <th scope="col"><span class="visually-hidden">{t('admin.colActions')}</span></th>
         </tr>
@@ -152,9 +152,8 @@
             <td>
               <strong>{u.displayName}</strong>
               {#if u.isAdmin}<span class="badge">{t('admin.roleAdmin')}</span>{/if}
-              <br /><span class="muted meta">{u.username}</span>
+              <br /><span class="muted meta who">{u.username}{u.email ? ` · ${u.email}` : ''}</span>
             </td>
-            <td class="meta" class:no-email={!u.email}>{#if u.email}{u.email}{:else}<span class="muted" aria-hidden="true">–</span><span class="visually-hidden">{t('admin.noEmail')}</span>{/if}</td>
             <td class="meta nowrap"><span class="phone-label muted">{t('admin.colLastActive')}:</span>{formatDate(new Date(u.lastActiveAt), { dateStyle: 'medium' })}</td>
             <td class="actions-cell">
               {#if !u.isAdmin && u.id !== app.user?.id}
@@ -168,6 +167,7 @@
         {/each}
       </tbody>
     </table>
+    </div>
   {/if}
   {#if pages > 1}
     <nav class="pager" aria-label={t('admin.pages')}>
@@ -286,7 +286,12 @@
     padding-inline: 0 16px;
     vertical-align: middle;
     border-block-end: 1px solid var(--border);
-    overflow-wrap: anywhere;
+  }
+  .who {
+    overflow-wrap: anywhere; /* long email addresses break rather than push the buttons out */
+  }
+  .table-box {
+    container-type: inline-size;
   }
   .users tr > :last-child {
     padding-inline-end: 0;
@@ -313,8 +318,9 @@
     gap: 8px;
     margin-block-start: 12px;
   }
-  /* Phones: each user becomes a stacked block; the column headings are read by screen readers only. */
-  @media (max-width: 47.99rem) {
+  /* Narrow cards (phones, small windows): each user becomes a stacked block; the column headings
+     are read by screen readers only. */
+  @container (max-width: 34rem) {
     .users thead {
       position: absolute;
       inline-size: 1px;
@@ -336,9 +342,6 @@
     }
     .phone-label {
       display: inline;
-    }
-    .users td.no-email {
-      display: none;
     }
     .actions-cell .user-actions {
       justify-content: flex-start;
