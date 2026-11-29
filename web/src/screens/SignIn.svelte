@@ -1,5 +1,4 @@
 <script lang="ts">
-  import BetaBadge from '../components/BetaBadge.svelte';
   import { href } from '../lib/base';
   import LegalLinks from '../components/LegalLinks.svelte';
   import Logo from '../components/Logo.svelte';
@@ -97,7 +96,8 @@
 
 <section class="card narrow auth">
   <p class="logo-hero"><Logo size={72} /></p>
-  <h1>{t('signIn.title')} <BetaBadge /></h1>
+  <h1>{t('signIn.title')}{#if app.instance.hostedMode}
+    <span class="badge beta" data-testid="beta-badge">{t('hosted.beta')}</span>{/if}</h1>
   <form class="stack" onsubmit={submit}>
     {#if choosing}
       <p class="muted">{t('signIn.passkeyPrompt')}</p>
