@@ -1,7 +1,6 @@
 {
   "admin.title": "Beheer",
   "admin.users": "Gebruikers",
-  "admin.lastActive": "laatst actief op {date}",
   "admin.reset": "Wachtwoord resetten",
   "admin.resetTitle": "Wachtwoord van {name} resetten?",
   "admin.resetWarn": "Er wordt een nieuw willekeurig wachtwoord gegenereerd en één keer getoond. Het oude wachtwoord werkt niet meer, de gebruiker wordt overal uitgelogd en de reset verschijnt in diens eigen activiteitenlogboek.",
@@ -309,5 +308,17 @@
   "admin.deleteConfirm": "Account definitief verwijderen",
   "admin.deleted": "Account verwijderd.",
   "admin.deleteMismatch": "Dat is niet de gebruikersnaam van dit account.",
-  "admin.roleAdmin": "Beheerder"
+  "admin.roleAdmin": "Beheerder",
+  "admin.searchUsers": "Gebruikers zoeken",
+  "admin.usersShown": "{from}–{to} van {total}",
+  "admin.noMatch": "Geen gebruikers gevonden.",
+  "admin.colName": "Naam",
+  "admin.colLastActive": "Laatst actief",
+  "admin.colActions": "Acties",
+  "admin.noEmail": "Geen e-mailadres",
+  "admin.pages": "Pagina's",
+  "admin.pagePrev": "Vorige",
+  "admin.pageNext": "Volgende",
+  "admin.pageOf": "Pagina {page} van {pages}",
+  "admin.colEmail": "E-mail"
 }

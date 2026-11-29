@@ -1,7 +1,6 @@
 {
   "admin.title": "Administration",
   "admin.users": "Benutzer",
-  "admin.lastActive": "zuletzt aktiv {date}",
   "admin.reset": "Passwort zurücksetzen",
   "admin.resetTitle": "Passwort für {name} zurücksetzen?",
   "admin.resetWarn": "Es wird ein neues zufälliges Passwort erzeugt und einmal angezeigt. Das alte Passwort funktioniert nicht mehr, die Person wird überall abgemeldet, und das Zurücksetzen erscheint in ihrem eigenen Aktivitätsprotokoll.",
@@ -309,5 +308,17 @@
   "admin.deleteConfirm": "Konto endgültig löschen",
   "admin.deleted": "Konto gelöscht.",
   "admin.deleteMismatch": "Das ist nicht der Benutzername dieses Kontos.",
-  "admin.roleAdmin": "Admin"
+  "admin.roleAdmin": "Admin",
+  "admin.searchUsers": "Benutzer suchen",
+  "admin.usersShown": "{from}–{to} von {total}",
+  "admin.noMatch": "Keine Benutzer gefunden.",
+  "admin.colName": "Name",
+  "admin.colLastActive": "Zuletzt aktiv",
+  "admin.colActions": "Aktionen",
+  "admin.noEmail": "Keine E-Mail-Adresse",
+  "admin.pages": "Seiten",
+  "admin.pagePrev": "Zurück",
+  "admin.pageNext": "Weiter",
+  "admin.pageOf": "Seite {page} von {pages}",
+  "admin.colEmail": "E-Mail"
 }

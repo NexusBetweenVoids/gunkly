@@ -1,7 +1,6 @@
 {
   "admin.title": "Administration",
   "admin.users": "Utilisateurs",
-  "admin.lastActive": "dernière activité le {date}",
   "admin.reset": "Réinitialiser le mot de passe",
   "admin.resetTitle": "Réinitialiser le mot de passe de {name} ?",
   "admin.resetWarn": "Un nouveau mot de passe aléatoire sera généré et affiché une seule fois. L’ancien mot de passe cesse de fonctionner, la personne est déconnectée partout, et la réinitialisation apparaît dans son propre journal d’activité.",
@@ -309,5 +308,17 @@
   "admin.deleteConfirm": "Supprimer le compte définitivement",
   "admin.deleted": "Compte supprimé.",
   "admin.deleteMismatch": "Ce n’est pas le nom d’utilisateur de ce compte.",
-  "admin.roleAdmin": "Admin"
+  "admin.roleAdmin": "Admin",
+  "admin.searchUsers": "Rechercher des utilisateurs",
+  "admin.usersShown": "{from}–{to} sur {total}",
+  "admin.noMatch": "Aucun utilisateur ne correspond à votre recherche.",
+  "admin.colName": "Nom",
+  "admin.colLastActive": "Dernière activité",
+  "admin.colActions": "Actions",
+  "admin.noEmail": "Pas d'adresse e-mail",
+  "admin.pages": "Pages",
+  "admin.pagePrev": "Précédent",
+  "admin.pageNext": "Suivant",
+  "admin.pageOf": "Page {page} sur {pages}",
+  "admin.colEmail": "E-mail"
 }

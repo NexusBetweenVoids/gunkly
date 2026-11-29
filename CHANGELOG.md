@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 - Hosted mode: a Beta badge next to the sign-in and sign-up headings. Self-hosted instances never show it.
 
+### Changed
+
+- Administration, Users: a table with the buttons lined up, a search box (name, username or email; accents ignored) and 10 users a page.
+
 ## [0.14.2] - 2026-11-28
 
 Small changes from a walkthrough of every screen with ten different kinds of users.

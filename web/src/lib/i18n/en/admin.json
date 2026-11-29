@@ -1,7 +1,6 @@
 {
   "admin.title": "Administration",
   "admin.users": "Users",
-  "admin.lastActive": "last active {date}",
   "admin.reset": "Reset password",
   "admin.resetTitle": "Reset password for {name}?",
   "admin.resetWarn": "A new random password will be generated and shown once. Their old password stops working, they are signed out everywhere, and the reset appears in their own activity log.",
@@ -309,5 +308,17 @@
   "admin.deleteConfirm": "Delete account permanently",
   "admin.deleted": "Account deleted.",
   "admin.deleteMismatch": "That doesn't match their username.",
-  "admin.roleAdmin": "Admin"
+  "admin.roleAdmin": "Admin",
+  "admin.searchUsers": "Search users",
+  "admin.usersShown": "{from}–{to} of {total}",
+  "admin.noMatch": "No users match your search.",
+  "admin.colName": "Name",
+  "admin.colLastActive": "Last active",
+  "admin.colActions": "Actions",
+  "admin.noEmail": "No email address",
+  "admin.pages": "Pages",
+  "admin.pagePrev": "Previous",
+  "admin.pageNext": "Next",
+  "admin.pageOf": "Page {page} of {pages}",
+  "admin.colEmail": "Email"
 }

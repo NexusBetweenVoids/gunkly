@@ -16,6 +16,19 @@
 
   type U = { id: string; username: string; email?: string; displayName: string; isAdmin: boolean; totpEnabled: boolean; lastActiveAt: string };
   let users = $state<U[]>([]);
+  const PAGE = 10;
+  let query = $state('');
+  let page = $state(1);
+  // Case- and accent-insensitive, so "garcia" finds García.
+  const fold = (v: string): string => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const matches = $derived.by(() => {
+    const q = fold(query.trim());
+    if (!q) return users;
+    return users.filter((u) => [u.displayName, u.username, u.email ?? ''].some((v) => fold(v).includes(q)));
+  });
+  const pages = $derived(Math.max(1, Math.ceil(matches.length / PAGE)));
+  const current = $derived(Math.min(page, pages)); // stays in range after a delete or a narrower search
+  const shown = $derived(matches.slice((current - 1) * PAGE, current * PAGE));
   let err = $state('');
   let username = $state('');
   let email = $state('');
@@ -116,23 +129,53 @@
 <section class="card" aria-labelledby="ad-users">
   <h2 id="ad-users" class="phone-repeat">{t('admin.users')}</h2>
   <Alert message={err} />
-  <ul class="list">
-    {#each users as u (u.id)}
-      <li>
-        <span>
-          <strong>{u.displayName}</strong>
-          {#if u.isAdmin}<span class="badge">{t('admin.roleAdmin')}</span>{/if}
-          <br /><span class="muted meta">{u.username}{u.email ? ` · ${u.email}` : ''} · {t('admin.lastActive', { date: formatDate(new Date(u.lastActiveAt), { dateStyle: 'medium' }) })}</span>
-        </span>
-        {#if !u.isAdmin && u.id !== app.user?.id}
-          <span class="row user-actions">
-            <Button variant="quiet" onclick={() => (resetFor = u)}>{t('admin.reset')}</Button>
-            <Button variant="danger" onclick={() => openDelete(u)}>{t('admin.delete')}</Button>
-          </span>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+  <div class="field search">
+    <label for="user-search">{t('admin.searchUsers')}</label>
+    <input id="user-search" type="search" bind:value={query} oninput={() => (page = 1)} autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="user-count" />
+  </div>
+  <p class="muted meta" id="user-count" aria-live="polite">
+    {#if matches.length}{t('admin.usersShown', { from: (current - 1) * PAGE + 1, to: (current - 1) * PAGE + shown.length, total: matches.length })}{:else if query.trim()}{t('admin.noMatch')}{/if}
+  </p>
+  {#if shown.length}
+    <table class="users" aria-labelledby="ad-users">
+      <thead>
+        <tr>
+          <th scope="col">{t('admin.colName')}</th>
+          <th scope="col">{t('admin.colEmail')}</th>
+          <th scope="col">{t('admin.colLastActive')}</th>
+          <th scope="col"><span class="visually-hidden">{t('admin.colActions')}</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {#each shown as u (u.id)}
+          <tr>
+            <td>
+              <strong>{u.displayName}</strong>
+              {#if u.isAdmin}<span class="badge">{t('admin.roleAdmin')}</span>{/if}
+              <br /><span class="muted meta">{u.username}</span>
+            </td>
+            <td class="meta" class:no-email={!u.email}>{#if u.email}{u.email}{:else}<span class="muted" aria-hidden="true">–</span><span class="visually-hidden">{t('admin.noEmail')}</span>{/if}</td>
+            <td class="meta nowrap"><span class="phone-label muted">{t('admin.colLastActive')}:</span>{formatDate(new Date(u.lastActiveAt), { dateStyle: 'medium' })}</td>
+            <td class="actions-cell">
+              {#if !u.isAdmin && u.id !== app.user?.id}
+                <span class="row user-actions">
+                  <Button variant="quiet" onclick={() => (resetFor = u)}>{t('admin.reset')}</Button>
+                  <Button variant="danger" onclick={() => openDelete(u)}>{t('admin.delete')}</Button>
+                </span>
+              {/if}
+            </td>
+          </tr>
+        {/each}
+      </tbody>
+    </table>
+  {/if}
+  {#if pages > 1}
+    <nav class="pager" aria-label={t('admin.pages')}>
+      <Button variant="quiet" disabled={current <= 1} onclick={() => (page = current - 1)}>{t('admin.pagePrev')}</Button>
+      <span class="muted meta">{t('admin.pageOf', { page: current, pages })}</span>
+      <Button variant="quiet" disabled={current >= pages} onclick={() => (page = current + 1)}>{t('admin.pageNext')}</Button>
+    </nav>
+  {/if}
 
   {#if creating}
     <h3 class="mt-lg">{t('admin.createUser')}</h3>
@@ -217,7 +260,90 @@
   }
   .user-actions {
     gap: 4px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     justify-content: flex-end;
+  }
+  .search {
+    max-inline-size: 28rem;
+  }
+  .users {
+    inline-size: 100%;
+    border-collapse: collapse;
+  }
+  .users th {
+    text-align: start;
+    white-space: nowrap;
+    hyphens: manual;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-2);
+    padding-block: 8px;
+    padding-inline: 0 16px;
+    border-block-end: 1px solid var(--border);
+  }
+  .users td {
+    padding-block: 12px;
+    padding-inline: 0 16px;
+    vertical-align: middle;
+    border-block-end: 1px solid var(--border);
+    overflow-wrap: anywhere;
+  }
+  .users tr > :last-child {
+    padding-inline-end: 0;
+  }
+  .nowrap {
+    white-space: nowrap;
+  }
+  .actions-cell {
+    text-align: end;
+    inline-size: 1%; /* as narrow as its buttons, so every row's buttons line up on the right */
+  }
+  .phone-label {
+    display: none;
+    margin-inline-end: 0.25em;
+  }
+  .user-actions :global(button) {
+    white-space: nowrap;
+    hyphens: manual;
+  }
+  .pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-block-start: 12px;
+  }
+  /* Phones: each user becomes a stacked block; the column headings are read by screen readers only. */
+  @media (max-width: 47.99rem) {
+    .users thead {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .users tr {
+      display: block;
+      padding-block: 12px;
+      border-block-end: 1px solid var(--border);
+    }
+    .users td {
+      display: block;
+      padding: 0;
+      border: 0;
+      inline-size: auto;
+      text-align: start;
+    }
+    .phone-label {
+      display: inline;
+    }
+    .users td.no-email {
+      display: none;
+    }
+    .actions-cell .user-actions {
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      margin-block-start: 8px;
+    }
   }
 </style>

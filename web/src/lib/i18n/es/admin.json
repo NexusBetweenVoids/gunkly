@@ -1,7 +1,6 @@
 {
   "admin.title": "Administración",
   "admin.users": "Usuarios",
-  "admin.lastActive": "última actividad: {date}",
   "admin.reset": "Restablecer contraseña",
   "admin.resetTitle": "¿Restablecer la contraseña de {name}?",
   "admin.resetWarn": "Se generará una nueva contraseña aleatoria y se mostrará una sola vez. Su contraseña anterior dejará de funcionar, se cerrará su sesión en todas partes y el restablecimiento aparecerá en su propio registro de actividad.",
@@ -309,5 +308,17 @@
   "admin.deleteConfirm": "Eliminar la cuenta para siempre",
   "admin.deleted": "Cuenta eliminada.",
   "admin.deleteMismatch": "Ese no es el nombre de usuario de esta cuenta.",
-  "admin.roleAdmin": "Admin"
+  "admin.roleAdmin": "Admin",
+  "admin.searchUsers": "Buscar usuarios",
+  "admin.usersShown": "{from}–{to} de {total}",
+  "admin.noMatch": "Ningún usuario coincide con la búsqueda.",
+  "admin.colName": "Nombre",
+  "admin.colLastActive": "Última actividad",
+  "admin.colActions": "Acciones",
+  "admin.noEmail": "Sin dirección de correo",
+  "admin.pages": "Páginas",
+  "admin.pagePrev": "Anterior",
+  "admin.pageNext": "Siguiente",
+  "admin.pageOf": "Página {page} de {pages}",
+  "admin.colEmail": "Correo"
 }
