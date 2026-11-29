@@ -4,6 +4,15 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-11-29
+
+Dependency updates only; nothing changes in how Gunkly looks or works.
+
+### Changed
+
+- Notifications library shoutrrr 0.25.1 and Svelte 5.59.2.
+- Build and test tools: axe-core for Playwright 4.14.1, CodeQL action 4.39.5, cosign installer 4.1.4.
+
 ## [0.15.1] - 2026-11-29
 
 ### Changed
