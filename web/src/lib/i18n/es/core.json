@@ -17,6 +17,7 @@
     "many": "{count} tareas",
     "other": "{count} tareas"
   },
+  "hosted.beta": "Beta",
   "signIn.title": "Iniciar sesión",
   "signIn.username": "Correo electrónico o usuario",
   "notFound.title": "Página no encontrada",

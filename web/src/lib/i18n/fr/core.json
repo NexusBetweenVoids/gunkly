@@ -17,6 +17,7 @@
     "many": "{count} de tâches",
     "other": "{count} tâches"
   },
+  "hosted.beta": "Bêta",
   "signIn.title": "Se connecter",
   "signIn.username": "E-mail ou nom d’utilisateur",
   "notFound.title": "Page introuvable",

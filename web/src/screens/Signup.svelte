@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BetaBadge from '../components/BetaBadge.svelte';
   import { href } from '../lib/base';
   import Alert from '../components/Alert.svelte';
   import Button from '../components/Button.svelte';
@@ -49,7 +50,7 @@
 </script>
 
 <section class="card narrow auth">
-  <h1>{t('signIn.createAccount')}</h1>
+  <h1>{t('signIn.createAccount')} <BetaBadge /></h1>
   {#if !app.instance.openSignup}
     <p class="muted">{t('signup.closed')}</p>
     <p><a href={href('/signin')}>{t('signIn.title')}</a></p>

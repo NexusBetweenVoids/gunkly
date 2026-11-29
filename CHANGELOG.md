@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Hosted mode: a Beta badge next to the sign-in and sign-up headings. Self-hosted instances never show it.
+
 ## [0.14.2] - 2026-11-28
 
 Small changes from a walkthrough of every screen with ten different kinds of users.

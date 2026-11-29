@@ -16,6 +16,7 @@
     "one": "{count} chore",
     "other": "{count} chores"
   },
+  "hosted.beta": "Beta",
   "signIn.title": "Sign in",
   "signIn.username": "Email or username",
   "notFound.title": "Page not found",

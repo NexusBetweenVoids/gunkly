@@ -16,6 +16,7 @@
     "one": "{count} Aufgabe",
     "other": "{count} Aufgaben"
   },
+  "hosted.beta": "Beta",
   "signIn.title": "Anmelden",
   "signIn.username": "E-Mail oder Benutzername",
   "notFound.title": "Seite nicht gefunden",

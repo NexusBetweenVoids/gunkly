@@ -16,6 +16,7 @@
     "one": "{count} taak",
     "other": "{count} taken"
   },
+  "hosted.beta": "Bèta",
   "signIn.title": "Inloggen",
   "signIn.username": "E-mailadres of gebruikersnaam",
   "notFound.title": "Pagina niet gevonden",

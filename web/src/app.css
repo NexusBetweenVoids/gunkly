@@ -423,6 +423,11 @@ input[aria-invalid="true"] {
 .auth h1 {
   font-size: 1.75rem;
 }
+.badge.beta {
+  vertical-align: middle;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
 .auth > p:last-child {
   margin-block-end: 0; /* the card's padding is the bottom edge */
 }
