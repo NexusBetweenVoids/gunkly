@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-11-29
+
 ### Changed
 
 - The Settings icon in the menu is a cog (it looked like a sun).
