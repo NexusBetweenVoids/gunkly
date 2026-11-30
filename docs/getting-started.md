@@ -4,18 +4,16 @@ A first-run walkthrough for a self-hoster. Reference material is in the [README]
 
 ## 1. Start the container
 
-You need Docker with Compose and a copy of this repository (or just the compose file and `.env.example`).
+You need Docker with Compose. Save the `compose.yml` from the [Quick start](../README.md#quick-start) in an empty folder and fill in two values:
+
+- `GUNKLY_SECRET_KEYS`: `1:` followed by the output of `openssl rand -base64 32`. Back it up; Gunkly will not start without it.
+- `GUNKLY_BASE_URL`: the address you will open, `scheme://host[:port]` (plus a path such as `/gunkly` only when you serve it under a prefix: see [Under a path prefix](../README.md#under-a-path-prefix)).
 
 ```sh
-cp .env.example .env
-echo "GUNKLY_SECRET_KEYS=1:$(openssl rand -base64 32)"   # put this line in .env
+docker compose up -d
 ```
 
-Edit `.env`: set `GUNKLY_SECRET_KEYS` and `GUNKLY_BASE_URL` (the address you will open, `scheme://host[:port]`, plus a path such as `/gunkly` only when you serve it under a prefix: see [Under a path prefix](../README.md#under-a-path-prefix)). Back up the secret key; Gunkly will not start without it.
-
-```sh
-docker compose -f compose.sqlite.yml up -d      # or compose.postgres.yml (also set POSTGRES_PASSWORD)
-```
+Working from a checkout instead? `compose.sqlite.yml` and `compose.postgres.yml` do the same with an `.env` file (`cp .env.example .env`; Postgres also needs `POSTGRES_PASSWORD`). Use `-f <file>` with the commands below.
 
 Gunkly listens on port 4865. For anything beyond localhost, put a TLS reverse proxy in front and set `GUNKLY_TRUSTED_PROXIES` to its address (the admin page warns if you forget; see [Behind a reverse proxy](../README.md#behind-a-reverse-proxy)); Web Push and installing the app need HTTPS (or `localhost`).
 
@@ -24,7 +22,7 @@ Gunkly listens on port 4865. For anything beyond localhost, put a TLS reverse pr
 On first start Gunkly prints a one-time setup code. Find it:
 
 ```sh
-docker compose -f compose.sqlite.yml logs gunkly | grep setup_code
+docker compose logs gunkly | grep setup_code
 ```
 
 Open `GUNKLY_BASE_URL`. You land on the setup screen: enter the code, choose a username and password and create the instance admin. The code stops working once the account exists (restart the container for a new one if you missed it).
@@ -61,7 +59,7 @@ Advanced: Settings, Notifications, "Messaging apps" holds personal channels. Cho
 
 Set quiet hours (only the switch shows until you turn them on), the household default preset and per-chore presets as needed. Reminder messages contain chore names and dates, so only use services you trust.
 
-Optional: email (verification, password reset, email codes). Set `GUNKLY_EMAIL_ENABLED=true` with the `GUNKLY_SMTP_*` settings and restart.
+Optional: email (verification, password reset, email codes, reminders). Set it up under Administration, Email, or with `GUNKLY_EMAIL_ENABLED=true` and the `GUNKLY_SMTP_*` variables.
 
 ## 6. Install the app (PWA)
 
@@ -74,5 +72,5 @@ Open the household's part of Settings, Connections, "Calendar feeds", "Create fe
 ## Next steps
 
 - Connect an AI assistant such as Claude: [AI assistants](ai-assistants.md).
-- Back up: `docker compose -f compose.sqlite.yml exec gunkly /gunkly backup - > backup.db` (see [Backups](../README.md#backups)).
+- Back up: `docker compose exec gunkly /gunkly backup - > backup.db` (see [Backups](../README.md#backups)).
 - Monitoring and upgrades: [README](../README.md).

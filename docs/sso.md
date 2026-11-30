@@ -18,9 +18,9 @@ Password sign-in stays available next to it. There is deliberately no "SSO only"
 
 Set it up in **Administration**, **Sign-up & sign-in**, **Single sign-on (SSO)**: it shows the redirect URI to register at your provider, then takes the provider address (issuer), client ID, client secret (stored encrypted, never shown again) and scopes. Changes apply at once, and **Test the provider** checks that the provider answers. The card says why it is not running when something is missing (for example an `http://` `GUNKLY_BASE_URL`).
 
-You can also configure it in the environment instead, as before. When any of the `GUNKLY_OIDC_ISSUER`, `GUNKLY_OIDC_CLIENT_ID`, `GUNKLY_OIDC_CLIENT_SECRET` or `GUNKLY_OIDC_SCOPES` variables is set, the environment wins and the admin card shows the values locked (never the secret).
+You can also configure it in the environment. When any of the `GUNKLY_OIDC_ISSUER`, `GUNKLY_OIDC_CLIENT_ID`, `GUNKLY_OIDC_CLIENT_SECRET` or `GUNKLY_OIDC_SCOPES` variables is set, the environment wins and the admin card shows the values locked (never the secret).
 
-To use the environment, set these in the environment of the Gunkly container (for example under `environment:` in `docker-compose.yml`), then restart it:
+Set these under `environment:` in your compose file, then restart Gunkly:
 
 | Variable | Meaning |
 |-|-|

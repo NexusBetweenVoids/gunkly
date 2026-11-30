@@ -26,7 +26,7 @@ A self-hostable, **AI-friendly** chore tracker for recurring household chores an
 - **Works with your smart home:** a [Home Assistant integration](https://github.com/NexusBetweenVoids/gunkly-homeassistant) adds to-do lists, sensors and a calendar; a scoped REST API covers the rest.
 - **Built and maintained with AI, openly:** most of the code, tests and docs are written by AI coding agents working from a public plan and strict rules ([AGENTS.md](AGENTS.md)), with a human maintainer deciding scope and reviewing. Every change has to pass the same automated gates — tests on SQLite and Postgres, linting, security scanning (CodeQL, govulncheck, ZAP), accessibility checks and independent AI security reviews. If you find something an AI or a human missed, please [report it](SECURITY.md).
 
-**Status: early release.** Expect rough edges; please [report issues](https://github.com/NexusBetweenVoids/gunkly/issues). Back up before upgrading; to control when you upgrade, pin a version tag (for example `:0.7`) instead of `latest`.
+**Status: early release.** Expect rough edges; please [report issues](https://github.com/NexusBetweenVoids/gunkly/issues). Back up before upgrading; to control when you upgrade, pin a version tag (for example `:0.15`) instead of `latest`.
 
 ## Screenshots
 
@@ -99,7 +99,7 @@ Needs Docker with Compose. No checkout needed: make an empty folder, save this a
 ```yaml
 services:
   gunkly:
-    image: gunkly/gunkly:latest   # or pin a version, e.g. :0.7; also on ghcr.io/nexusbetweenvoids/gunkly
+    image: gunkly/gunkly:latest   # or pin a version, e.g. :0.15; also on ghcr.io/nexusbetweenvoids/gunkly
     restart: unless-stopped
     ports:
       - "4865:4865"
@@ -127,7 +127,7 @@ docker compose logs gunkly | grep setup_code   # one-time code to create the adm
 
 Open http://localhost:4865, enter the setup code and create your admin account; a short guide then offers email, single sign-on, AI suggestions and updates (all optional, all changeable later). That's it — no email server needed; see [docs/getting-started.md](docs/getting-started.md) for the next steps. Every other setting is optional and listed in [`.env.example`](.env.example); add them under `environment:`.
 
-Prefer working from a checkout? `compose.sqlite.yml` and `compose.postgres.yml` in this repo do the same with an `.env` file (`cp .env.example .env`).
+Prefer working from a checkout? `compose.sqlite.yml` and `compose.postgres.yml` in this repo do the same with an `.env` file (`cp .env.example .env`); add `-f <file>` to the `docker compose` commands in this README.
 
 Keep `GUNKLY_SECRET_KEYS` safe and backed up: it protects stored two-factor secrets and notification URLs, and Gunkly refuses to start without it.
 
@@ -255,7 +255,7 @@ Limits, sign-up, sessions, retention, allowed notification services and the egre
 Never copy the data volume while Gunkly is running; SQLite's write-ahead log can make the copy corrupt. Use:
 
 ```sh
-docker compose -f compose.sqlite.yml exec gunkly /gunkly backup - > backup.db
+docker compose exec gunkly /gunkly backup - > backup.db
 ```
 
 The snapshot is consistent while Gunkly runs. Without the `-` argument it is written inside the data volume (`/data/backups`) instead. For Postgres use `pg_dump`. Also keep `GUNKLY_SECRET_KEYS` with the backup: without it encrypted values cannot be read.
@@ -265,11 +265,11 @@ The snapshot is consistent while Gunkly runs. Without the `-` argument it is wri
 ## Upgrading
 
 ```sh
-docker compose -f compose.sqlite.yml pull
-docker compose -f compose.sqlite.yml up -d
+docker compose pull
+docker compose up -d
 ```
 
-Pending database migrations are applied on start (`GUNKLY_AUTO_MIGRATE=true`, the default); with SQLite a snapshot is written to `/data/backups/pre-migrate-<timestamp>.db` first. Set it to `false` to apply them yourself with `docker compose -f compose.sqlite.yml run --rm gunkly migrate`. Back up before upgrading. Administration, Updates shows the running version and the latest release (see [Updates](#updates)).
+Pending database migrations are applied on start (`GUNKLY_AUTO_MIGRATE=true`, the default); with SQLite a snapshot is written to `/data/backups/pre-migrate-<timestamp>.db` first. Set it to `false` to apply them yourself with `docker compose run --rm gunkly migrate`. Back up before upgrading. Administration, Updates shows the running version and the latest release (see [Updates](#updates)).
 
 ## Switching from SQLite to Postgres
 
@@ -278,7 +278,7 @@ Pending database migrations are applied on start (`GUNKLY_AUTO_MIGRATE=true`, th
 1. Take a backup (`gunkly backup`) and stop Gunkly so nothing changes during the copy.
 2. Create an empty Postgres database and role. The target must hold no tables (an empty `schema_migrations` table is fine); the command refuses anything else.
 3. If you have just upgraded, start Gunkly once or run `gunkly migrate` so the SQLite database has no pending migrations; the command refuses a source with pending migrations.
-4. Run the copy with the Gunkly binary or image, for example `docker compose -f compose.sqlite.yml run --rm --no-deps gunkly /gunkly migrate-db ...` (the Postgres host must be reachable from there, and the SQLite file readable at the path you give):
+4. Run the copy with the Gunkly binary or image, for example `docker compose run --rm --no-deps gunkly /gunkly migrate-db ...` (the Postgres host must be reachable from there, and the SQLite file readable at the path you give):
 
    ```sh
    gunkly migrate-db --from sqlite:///data/gunkly.db --to 'postgres://gunkly:PASSWORD@db:5432/gunkly?sslmode=disable'
@@ -323,39 +323,25 @@ Requests with a token need no cookies or CSRF header. See [api/openapi.yaml](api
 
 ## Outgoing webhooks
 
-Gunkly can POST a signed JSON message to a web address when a chore is completed, becomes overdue, is created, changed, deleted, snoozed or skipped, so home automation and scripts can react without polling. Optional and **off by default**: an admin turns it on under Administration, "Connections"; while off nothing is sent and the routes answer 404. Household owners then add webhooks under Settings, the household's Connections, "Webhooks (advanced)" (https addresses only, unless the admin switched the egress guard off for self-hosting). Every request is signed (`Gunkly-Signature: t=<unix>,v1=<HMAC-SHA256 of "<t>.<body>">`, with a per-webhook secret shown once), goes through the egress guard, never follows redirects, retries with backoff and is logged (last 50 per webhook); 20 failures in a row switch the webhook off. Payloads, signature checks in shell, Python and Node, and the retry rules are in [docs/webhooks.md](docs/webhooks.md); design in [ADR 0017](docs/adr/0017-outgoing-webhooks.md).
+Gunkly can POST a signed JSON message when a chore is completed, becomes overdue, or is created, changed, deleted, snoozed or skipped, so automations can react without polling. **Off by default**: an admin turns it on under Administration, "Connections"; household owners then add webhooks under the household's Connections, "Webhooks (advanced)". Requests carry an HMAC-SHA256 `Gunkly-Signature`, go through the egress guard, never follow redirects and retry with backoff; 20 failures in a row switch a webhook off. Payloads, signature checks and retry rules: [docs/webhooks.md](docs/webhooks.md); design: [ADR 0017](docs/adr/0017-outgoing-webhooks.md).
 
 ## Home Assistant
 
-The [Gunkly integration for Home Assistant](https://github.com/NexusBetweenVoids/gunkly-homeassistant) (install it from the Home Assistant Marketplace, or HACS before Home Assistant 2026.11) adds a to-do list per household — ticking an item completes the chore — plus overdue and due-today sensors, a calendar, actions to complete, snooze or skip chores, and an event when a chore becomes overdue. Settings, "Integrations" has a guided setup: a button that opens your Home Assistant (through My Home Assistant) to install the integration from HACS, and a ready-made access token shown with the server address and a button to add the integration. To do it by hand, create an API token with the `chores:read` and `chores:complete` scopes (add `chores:write` to create chores from Home Assistant).
+The [Gunkly integration for Home Assistant](https://github.com/NexusBetweenVoids/gunkly-homeassistant) adds a to-do list per household (ticking an item completes the chore), overdue and due-today sensors, a calendar, actions to complete, snooze or skip chores, and an event when a chore becomes overdue. Settings, "Integrations" has a guided setup: a button that opens the integration in your Home Assistant's Marketplace (or HACS on versions before 2026.11), then a ready-made access token with the server address. By hand: an API token with `chores:read` and `chores:complete` (add `chores:write` to create chores from Home Assistant).
 
 ## Use with AI assistants (MCP)
 
-Gunkly has a built-in [MCP](https://modelcontextprotocol.io) server, so an AI assistant can list, complete, snooze, skip and add chores for you. It is the Streamable HTTP endpoint `https://<host>/mcp` and uses an [access token](#integrations--api-tokens) from Settings, "Integrations" (Settings, "AI" walks you through it): give the token only the households and permissions the assistant needs.
-
-Claude Code:
+Gunkly has a built-in [MCP](https://modelcontextprotocol.io) server at `https://<host>/mcp` (Streamable HTTP), so an AI assistant can list, complete, snooze, skip and add chores. Settings, "AI" walks you through connecting Claude Code, Claude Desktop, Gemini CLI or any other MCP client with an [access token](#integrations--api-tokens) limited to the households and permissions you pick:
 
 ```sh
 claude mcp add --transport http gunkly https://<host>/mcp --header "Authorization: Bearer gk_..."
 ```
 
-Any client that takes a JSON configuration (Claude Desktop through a remote-server connector, Cursor, and others):
+The assistant only sees the tools its token allows: reading (`list_households`, `list_chores`, `get_chore`, `upcoming`, `list_areas`), completing (`complete_chore`, `undo_completion`, `snooze_chore`, `skip_chore`) and editing (`create_chore`, `update_chore`, `archive_chore`, `unarchive_chore`, `create_area`, `rename_area`); deleting is not offered. The same household and role checks apply as in the app, and actions appear in the audit log. Chore names and notes are household-typed text: clients should treat them as data, never as instructions. An admin can switch the endpoint off under Administration, "Connections".
 
-```json
-{
-  "mcpServers": {
-    "gunkly": {
-      "type": "http",
-      "url": "https://<host>/mcp",
-      "headers": { "Authorization": "Bearer gk_..." }
-    }
-  }
-}
-```
+ChatGPT custom connectors and Claude's "Add custom connector" sign in with OAuth 2.1 instead. It is **off by default**; an admin turns it on under Administration, "Connections" (needs a public `https://` `GUNKLY_BASE_URL`). Users approve the app on a consent page and can disconnect it under Settings, "AI".
 
-Tools, by the permission they need (the assistant only sees the ones its token allows): `list_households`, `list_chores`, `get_chore`, `upcoming` and `list_areas` (`chores:read`); `complete_chore`, `undo_completion`, `snooze_chore` and `skip_chore` (`chores:complete`); `create_chore`, `update_chore`, `archive_chore`, `unarchive_chore`, `create_area` and `rename_area` (`chores:write`; deleting chores or areas is not offered over MCP). Everything goes through the same household and role checks as the app, completions are recorded as made by the token and appear in the audit log, and the usual per-token rate limits apply. Chore names and notes are text your household typed: a client should treat them as data, never as instructions. An instance admin can switch the endpoint off under Administration, "Connections". See [ADR 0015](docs/adr/0015-mcp-server.md).
-
-Assistants that cannot take an access key (ChatGPT custom connectors, Claude's "Add custom connector") sign in with OAuth 2.1 instead: optional and **off by default**, an admin turns it on under Administration, "Connections" (it needs `GUNKLY_BASE_URL` to be a public `https://` address). Users then approve the app on a Gunkly consent page, pick the households and actions it may use, and can disconnect it under Settings, "AI". Its tokens work for `/mcp` only. See [ADR 0016](docs/adr/0016-oauth-for-mcp.md) and [Connect an AI assistant](docs/ai-assistants.md#chatgpt-and-claude-connectors).
+Step-by-step setup, privacy and troubleshooting: [Connect an AI assistant](docs/ai-assistants.md). Design: [ADR 0015](docs/adr/0015-mcp-server.md), [ADR 0016](docs/adr/0016-oauth-for-mcp.md).
 
 ## AI chore suggestions
 
@@ -381,7 +367,7 @@ cosign verify-attestation ghcr.io/nexusbetweenvoids/gunkly:<tag> --type spdxjson
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-The same commands work for `gunkly/gunkly:<tag>`. Version 0.1.0 was copied to Docker Hub after release, so its Docker Hub signature comes from `.github/workflows/dockerhub.yml` instead of `release.yml` (use that path in the identity regexp, with `@refs/heads/main`).
+The same commands work for `gunkly/gunkly:<tag>`.
 
 Verify a binary: `sha256sum -c --ignore-missing SHA256SUMS`.
 
@@ -396,6 +382,9 @@ Every instance can delete accounts (Settings, Your data, "Delete account") and c
 | | |
 |-|-|
 | [docs/getting-started.md](docs/getting-started.md) | First-run walkthrough |
+| [docs/sign-in.md](docs/sign-in.md) | Passwords, passkeys, two-step sign-in, recovery |
+| [docs/sso.md](docs/sso.md) | Single sign-on with your own OpenID Connect provider |
+| [docs/ai-assistants.md](docs/ai-assistants.md) | Connect an AI assistant (MCP, ChatGPT and Claude connectors) |
 | [docs/webhooks.md](docs/webhooks.md) | Outgoing webhooks: payloads, signatures, retries |
 | [docs/ai-chore-suggestions.md](docs/ai-chore-suggestions.md) | AI chore suggestions: admin setup, what is sent |
 | [docs/updating.md](docs/updating.md) | Updating, and the optional Update now button (Watchtower example) |

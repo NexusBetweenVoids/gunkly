@@ -13,7 +13,7 @@ Rules for any agent (human or AI) changing Gunkly. Read `docs/PRD.md` for scope 
 
 | Path | Purpose |
 |-|-|
-| `cmd/gunkly` | Entry point, CLI subcommands (`serve`, `migrate`, `backup`, `admin ...`, `rotate-key`) |
+| `cmd/gunkly` | Entry point, CLI subcommands (`serve`, `migrate`, `migrate-db`, `backup`, `admin ...`, `rotate-key`, `healthcheck`, `version`) |
 | `internal/config` | Environment configuration |
 | `internal/db` | Connections, dialect handling, embedded migrations |
 | `internal/store` | **The only** data-access layer. Household-scoped methods require a household ID and a caller. |
@@ -34,11 +34,13 @@ Rules for any agent (human or AI) changing Gunkly. Read `docs/PRD.md` for scope 
 | `internal/i18n` | Server-sent text (notifications, email, feeds) |
 | `internal/metrics` | Hand-written Prometheus text exporter |
 | `internal/updates` | Optional release check |
+| `internal/ai` | Optional AI chore suggestions: client for an admin-configured OpenAI-compatible endpoint |
+| `internal/geoip` | Reader for MaxMind-format country/ASN databases plus a cloud/VPS network list |
 | `web/` | Front end; talks only to `/api/v1` |
 
 ## Commands
 
-- `make check` — everything CI runs locally: fmt, vet, lint, deadcode, dep-budget, fuzz-check, tests on SQLite **and** Postgres with `-race`, fitness tests, frontend checks/build/budget, e2e. CI additionally runs govulncheck, CodeQL and the Docker/upgrade jobs. Must pass before a PR.
+- `make check` — everything CI runs locally: fmt, vet, lint, deadcode, govulncheck, dep-budget, fuzz-check, tests on SQLite **and** Postgres with `-race`, fitness tests, frontend checks/build/budget, e2e. CI additionally runs CodeQL and the Docker/upgrade jobs. Must pass before a PR.
 - `make test` — Go tests on SQLite only (fast loop).
 - `make test-pg` — Go tests on Postgres; needs `GUNKLY_TEST_POSTGRES_URL`.
 - `make web` — build the front end.

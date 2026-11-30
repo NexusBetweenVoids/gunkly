@@ -78,6 +78,6 @@ Open **Settings**, **Integrations**, find the entry under **Access tokens** (for
 
 - **401 or "unauthorized":** the key was revoked, expired (they last a year) or was copied incorrectly. Create new access.
 - **"Origin not allowed":** open Gunkly from the address your administrator configured and make the setup with that address.
-- **"Not found" or card says access is switched off:** the administrator turned AI assistant access off (Admin, Settings).
+- **"Not found" or card says access is switched off:** the administrator turned AI assistant access off (Administration, Connections).
 - **Claude Desktop shows no tools:** check that Node.js is installed (run `node --version` in a terminal), that the settings file is valid, and that you fully quit and reopened Claude Desktop.
 - **Assistant says it cannot do something:** it may lack the permission (for example editing chores). Create new access with the permission ticked.
