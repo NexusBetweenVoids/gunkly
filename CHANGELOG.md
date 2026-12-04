@@ -10,7 +10,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Changed
 
-- `POST /api/v1/password-reset/confirm` answers `200` with `{"passkeys": n}` instead of `204`.
+- `POST /api/v1/password-reset/confirm` answers `200` with `{"passkeys": n}` when the account has passkeys (still `204` when it has none).
 - Svelte 5.60.2, SQLite driver (modernc) 1.64.0, OpenID Connect library go-oidc 3.22.0 (with go-jose 4.1.8).
 - Build and test tools: Vite 8.4.1, vite-plugin-svelte 7.3.3, Playwright 1.65.2, svelte-check 4.7.9.
 - Dependabot checks for updates once a week, on Friday morning, instead of every other day.

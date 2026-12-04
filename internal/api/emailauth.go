@@ -315,8 +315,8 @@ func (s *Server) sendReset(ctx context.Context, login, ip string, throttled bool
 // single use; the store call also signs the account out everywhere and
 // deletes its mark-done links, like any password change. Step-up dies with
 // the sessions. A second factor, if any, still applies at the next sign-in,
-// and passkeys stay registered: the answer counts them, and the owner gets an
-// email that lists them.
+// and passkeys stay registered: the answer counts them (200 instead of 204
+// when there are any), and the owner gets an email that lists them.
 func (s *Server) confirmPasswordReset(w http.ResponseWriter, r *http.Request, c *call) error {
 	if err := s.requireEmail(); err != nil {
 		return err
@@ -356,6 +356,9 @@ func (s *Server) confirmPasswordReset(w http.ResponseWriter, r *http.Request, c 
 		s.passwordResetDoneMail(ctx, u, pks)
 	} else {
 		s.log.Error("password reset email", "err", err)
+	}
+	if len(pks) == 0 {
+		return noContent(w) // the answer before 0.16, kept for API clients
 	}
 	return ok(w, map[string]int{"passkeys": len(pks)})
 }
