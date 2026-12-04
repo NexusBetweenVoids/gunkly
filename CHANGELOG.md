@@ -4,6 +4,17 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- After a password reset by email, Gunkly emails the account a confirmation. If the account has passkeys, the email lists when each was added and last used, and the reset screen says how many there are: a passkey signs in without a password, so the new password does not turn it off. Remove any you do not recognise under Settings, Sign-in & security.
+
+### Changed
+
+- `POST /api/v1/password-reset/confirm` answers `200` with `{"passkeys": n}` instead of `204`.
+- Svelte 5.60.2, SQLite driver (modernc) 1.64.0, OpenID Connect library go-oidc 3.22.0 (with go-jose 4.1.8).
+- Build and test tools: Vite 8.4.1, vite-plugin-svelte 7.3.3, Playwright 1.65.2, svelte-check 4.7.9.
+- Dependabot checks for updates once a week, on Friday morning, instead of every other day.
+
 ## [0.15.2] - 2026-11-29
 
 Dependency updates only; nothing changes in how Gunkly looks or works.

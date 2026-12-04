@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/auth"
+	"github.com/NexusBetweenVoids/gunkly/internal/i18n"
 	"github.com/NexusBetweenVoids/gunkly/internal/ids"
 	"github.com/NexusBetweenVoids/gunkly/internal/limits"
 	"github.com/NexusBetweenVoids/gunkly/internal/mail"
@@ -313,7 +314,9 @@ func (s *Server) sendReset(ctx context.Context, login, ip string, throttled bool
 // confirmPasswordReset sets a new password with a reset token. The token is
 // single use; the store call also signs the account out everywhere and
 // deletes its mark-done links, like any password change. Step-up dies with
-// the sessions. A second factor, if any, still applies at the next sign-in.
+// the sessions. A second factor, if any, still applies at the next sign-in,
+// and passkeys stay registered: the answer counts them, and the owner gets an
+// email that lists them.
 func (s *Server) confirmPasswordReset(w http.ResponseWriter, r *http.Request, c *call) error {
 	if err := s.requireEmail(); err != nil {
 		return err
@@ -340,7 +343,47 @@ func (s *Server) confirmPasswordReset(w http.ResponseWriter, r *http.Request, c 
 	}
 	s.acct.reset("u:" + id) // the owner proved control of the mailbox
 	s.audit(ctx, c, id, store.AuditPasswordReset, "", map[string]string{"via": "email"})
-	return noContent(w)
+	// Passkeys survive the reset on purpose: like the other second factors they
+	// must not fall to whoever controls the mailbox (ADR 0018). A passkey also
+	// signs in on its own, though, so the owner is told which ones remain: the
+	// count here, and the dates each was added and last used in an email to the
+	// account's address (never their names: an attacker may have chosen them).
+	pks, err := s.st.ListPasskeys(ctx, id)
+	if err != nil {
+		return err
+	}
+	if u, err := s.st.UserByID(ctx, id); err == nil {
+		s.passwordResetDoneMail(ctx, u, pks)
+	} else {
+		s.log.Error("password reset email", "err", err)
+	}
+	return ok(w, map[string]int{"passkeys": len(pks)})
+}
+
+// passwordResetDoneMail tells the owner their password was reset and lists
+// (by date) the passkeys that still sign in to the account without a password.
+func (s *Server) passwordResetDoneMail(ctx context.Context, u store.User, pks []store.Passkey) {
+	if u.Email == "" {
+		return
+	}
+	day := func(t time.Time) string { return t.UTC().Format("2006-01-02") }
+	passkeys := ""
+	if len(pks) > 0 {
+		lines := make([]string, 0, len(pks))
+		for _, p := range pks {
+			used := i18n.T(u.Locale, "mail.passwordreset.never", nil)
+			if !p.LastUsedAt.IsZero() {
+				used = day(p.LastUsedAt)
+			}
+			lines = append(lines, i18n.T(u.Locale, "mail.passwordreset.passkey", map[string]string{
+				"added": day(p.CreatedAt), "used": used})) // never the name: whoever added the passkey chose it
+		}
+		passkeys = i18n.T(u.Locale, "mail.passwordreset.passkeys", map[string]string{
+			"list": strings.Join(lines, "\n"), "link": s.baseURL + "/settings/security"})
+	}
+	s.dispatchMail(ctx, mailRequest{user: u, kind: "passwordreset", params: map[string]string{
+		"time": s.now().UTC().Format("2006-01-02 15:04") + " UTC", "passkeys": passkeys,
+		"reset": s.baseURL + "/forgot-password"}})
 }
 
 // enableEmailOTP makes emailed codes the second factor (replacing TOTP) and

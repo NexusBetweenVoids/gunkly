@@ -34,6 +34,8 @@ A passkey is a key pair kept by your phone, laptop, password manager or security
 
 **Lost your device?** Sign in with the password and a recovery code, then remove the passkey. Self-hosted administrators can also run `gunkly admin reset-2fa <user>`, which removes the authenticator app, emailed codes, **passkeys** and recovery codes of that account.
 
+**After a password reset.** Resetting your password by email signs you out everywhere but keeps your passkeys, like your other second factors, so that someone who only gets into your mailbox cannot remove them. A passkey still signs in without the password, so the reset screen says how many you have and the confirmation email lists when each was added and last used. If you do not recognise one, sign in and remove it under Settings, Sign-in & security.
+
 **What is stored.** The credential ID, the public key, a signature counter, the transports and the authenticator model (AAGUID). No attestation is requested, so Gunkly never learns which device made a key. If a passkey's counter ever goes backwards (a sign of a cloned key) the sign-in is refused and the event shows up in the account's recent activity. The data export lists names and dates, never key material.
 
 ## Single sign-on

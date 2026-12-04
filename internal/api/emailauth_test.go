@@ -292,7 +292,14 @@ func TestPasswordResetFlow(t *testing.T) {
 	st, v = anon.do("POST", "/api/v1/password-reset/confirm", map[string]string{"token": "bogus", "password": "a much longer password"})
 	expect(t, st, v, 400, "invalid_token")
 	st, v = anon.do("POST", "/api/v1/password-reset/confirm", map[string]string{"token": token, "password": "a much longer password"})
-	expect(t, st, v, 204, "")
+	expect(t, st, v, 200, "")
+	if field(v, "passkeys") != float64(0) {
+		t.Fatalf("passkeys: %v", v)
+	}
+	done := e.oneMail("ann@example.com")
+	if !strings.Contains(done.Subject, "password was changed") || strings.Contains(done.Body, "passkey") {
+		t.Fatalf("reset-done mail: %+v", done)
+	}
 	st, v = anon.do("POST", "/api/v1/password-reset/confirm", map[string]string{"token": token, "password": "another long password"})
 	expect(t, st, v, 400, "invalid_token") // single use
 
@@ -321,7 +328,7 @@ func TestPasswordResetExpiresAfterAnHourAndKeepsSecondFactor(t *testing.T) {
 	e.client().do("POST", "/api/v1/password-reset/request", map[string]string{"login": "ann"})
 	tok := tokenIn(t, e.oneMail("ann@example.com"))
 	st, v = e.client().do("POST", "/api/v1/password-reset/confirm", map[string]string{"token": tok, "password": "a much longer password"})
-	expect(t, st, v, 204, "")
+	expect(t, st, v, 200, "")
 	st, v = e.client().do("POST", "/api/v1/session", map[string]string{"login": "ann", "password": "a much longer password"})
 	if st != 200 || field(v, "twoFactorRequired") != true || field(v, "authenticated") == true {
 		t.Fatalf("2FA skipped after reset: %d %v", st, v)
@@ -368,7 +375,7 @@ func TestPasswordResetKeepsEarlierLinks(t *testing.T) {
 		t.Fatalf("%d links issued, want %d", len(toks), store.MaxResetTokens)
 	}
 	st, v := e.client().do("POST", "/api/v1/password-reset/confirm", map[string]string{"token": toks[0], "password": "a much longer password"})
-	expect(t, st, v, 204, "") // the first link still works
+	expect(t, st, v, 200, "") // the first link still works
 }
 
 // An attacker spamming reset or verification requests for a victim from
@@ -1045,5 +1052,41 @@ func TestHostedChannelsAndPushNeedVerifiedEmail(t *testing.T) {
 	s.user("bob", false)
 	if st, v := s.signedIn("bob").do("POST", "/api/v1/account/channels", ch); st == 403 {
 		t.Fatalf("self-hosted refused: %d %v", st, v)
+	}
+}
+
+// Passkeys survive an email reset on purpose (they are a second factor, which
+// control of the mailbox alone must not remove), but one also signs in without
+// a password: the answer counts them and the email to the owner lists them by
+// date, never by the name whoever added them chose.
+func TestPasswordResetKeepsPasskeysAndListsThem(t *testing.T) {
+	e := newMailEnv(t)
+	u := e.user("ann", false)
+	e.verified("ann")
+	if _, _, err := e.st.AddPasskey(context.Background(), u.ID, "", store.NewPasskey{Name: "Old {link} phone", CredentialID: []byte("cid"), PublicKey: []byte("pk")}, 20, nil); err != nil {
+		t.Fatal(err)
+	}
+	e.mails()
+	e.client().do("POST", "/api/v1/password-reset/request", map[string]string{"login": "ann"})
+	tok := tokenIn(t, e.oneMail("ann@example.com"))
+	st, v := e.client().do("POST", "/api/v1/password-reset/confirm", map[string]string{"token": tok, "password": "a much longer password"})
+	expect(t, st, v, 200, "")
+	if field(v, "passkeys") != float64(1) {
+		t.Fatalf("passkeys: %v", v)
+	}
+	if _, ok := v.(map[string]any)["names"]; ok || strings.Contains(fmt.Sprint(v), "phone") {
+		t.Fatalf("names leaked to the link holder: %v", v)
+	}
+	m := e.oneMail("ann@example.com")
+	if strings.Contains(m.Body, "phone") {
+		t.Fatalf("passkey name in an email:\n%s", m.Body)
+	}
+	for _, want := range []string{"- added 20", "last used never", "/settings/security", "/forgot-password"} {
+		if !strings.Contains(m.Body, want) {
+			t.Fatalf("mail lacks %q:\n%s", want, m.Body)
+		}
+	}
+	if pks, err := e.st.ListPasskeys(context.Background(), u.ID); err != nil || len(pks) != 1 {
+		t.Fatalf("passkeys after reset: %v %v", pks, err)
 	}
 }

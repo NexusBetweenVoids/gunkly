@@ -169,3 +169,20 @@ test('the sign-up, reset and verification screens pass axe in light and dark', a
     await world.admin.call('PATCH', '/admin/settings', { openSignup: false, requirePow: false });
   }
 });
+
+test('a reset on an account with passkeys says they still sign in, instead of moving on', async ({ world }) => {
+  const page = await (await world.newContext()).newPage();
+  // The server side (count in the answer, dates in the email) is covered by the Go tests.
+  await page.route('**/api/v1/password-reset/confirm', (r) =>
+    r.fulfill({ status: 200, contentType: 'application/json', body: '{"passkeys":2}' }),
+  );
+  await page.goto('/reset-password?token=x');
+  await page.getByLabel('New password').fill('a brand new long password');
+  await page.getByRole('button', { name: 'Set new password' }).click();
+  await expect(page.getByRole('heading', { name: 'Password changed' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'passkeys' })).toHaveText(/still has 2 passkeys.*Settings, Sign-in & security/);
+  await expect(page).toHaveURL(/\/reset-password$/);
+  await axe(page, 'reset done with passkeys');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+});

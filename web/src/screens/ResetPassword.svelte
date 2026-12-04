@@ -18,6 +18,8 @@
   let busy = $state(false);
   let invalid = $state(!token);
   let err = $state({ code: '', message: '' });
+  // Passkeys outlive a reset (they sign in without the password): say so.
+  let passkeys = $state(0);
   const pwCodes = ['password_too_short', 'password_too_long', 'password_invalid'];
 
   async function submit(e: SubmitEvent): Promise<void> {
@@ -25,11 +27,14 @@
     busy = true;
     err = { code: '', message: '' };
     try {
-      await api<void>('POST', '/password-reset/confirm', { token, password });
+      const res = await api<{ passkeys?: number }>('POST', '/password-reset/confirm', { token, password });
       password = '';
       clearSession(); // every session was signed out by the reset
-      toast(t('reset.done'));
-      navigate('/signin', true);
+      passkeys = res?.passkeys ?? 0;
+      if (!passkeys) {
+        toast(t('reset.done'));
+        navigate('/signin', true);
+      }
     } catch (x) {
       err = failure(x);
       invalid = err.code === 'invalid_token';
@@ -40,8 +45,11 @@
 </script>
 
 <section class="card narrow auth">
-  <h1>{t('reset.title')}</h1>
-  {#if invalid}
+  <h1>{passkeys ? t('reset.doneTitle') : t('reset.title')}</h1>
+  {#if passkeys}
+    <p role="status">{t('reset.passkeys', { count: passkeys })}</p>
+    <Button onclick={() => navigate('/signin', true)}>{t('signIn.title')}</Button>
+  {:else if invalid}
     <p role="alert">{t('reset.invalid')}</p>
     <p><a href={href('/forgot-password')}>{t('reset.askAgain')}</a></p>
   {:else}
@@ -59,5 +67,5 @@
       <Button type="submit" {busy}>{t('reset.submit')}</Button>
     </form>
   {/if}
-  <p><a href={href('/signin')}>{t('forgot.back')}</a></p>
+  {#if !passkeys}<p><a href={href('/signin')}>{t('forgot.back')}</a></p>{/if}
 </section>

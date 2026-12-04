@@ -430,10 +430,10 @@ paths:
   /password-reset/confirm:
     post:
       tags: [session]
-      summary: Set a new password with a reset token (single use). Signs the account out everywhere
+      summary: Set a new password with a reset token (single use). Signs the account out everywhere and revokes API tokens and OAuth grants; second factors and passkeys stay, and the account's address gets an email that lists the passkeys by date
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token, password], properties: {token: {type: string}, password: {type: string}}}}}}
       responses:
-        "204": {description: Password changed}
+        "200": {description: Password changed, content: {application/json: {schema: {type: object, required: [passkeys], properties: {passkeys: {type: integer, description: "Passkeys still registered; they sign in without a password, so the screen tells the owner to check them"}}}}}}
         "400": {description: invalid_token or a password error, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
