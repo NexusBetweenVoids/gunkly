@@ -1,19 +1,23 @@
-# Every other day (cron). Dependabot only opens a PR when an update exists, so quiet days cost nothing.
+# Weekly, Friday 06:00 Amsterdam time. Dependabot only opens a PR when an update exists.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
     schedule:
-      interval: cron
-      cronjob: "0 4 */2 * *" # every other day, 04:00 UTC
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Europe/Amsterdam
     groups:
       go:
         patterns: ['*']
   - package-ecosystem: npm
     directory: /web
     schedule:
-      interval: cron
-      cronjob: "0 4 */2 * *" # every other day, 04:00 UTC
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Europe/Amsterdam
     ignore:
       # svelte-check 4.x peers typescript ^5 || ^6.
       - dependency-name: typescript
@@ -24,16 +28,20 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: cron
-      cronjob: "0 4 */2 * *" # every other day, 04:00 UTC
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Europe/Amsterdam
     groups:
       actions:
         patterns: ['*']
   - package-ecosystem: docker
     directory: /
     schedule:
-      interval: cron
-      cronjob: "0 4 */2 * *" # every other day, 04:00 UTC
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Europe/Amsterdam
     groups:
       images:
         patterns: ['*']
