@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-04
+
 ### Added
 
 - After a password reset by email, Gunkly emails the account a confirmation. If the account has passkeys, the email lists when each was added and last used, and the reset screen says how many there are: a passkey signs in without a password, so the new password does not turn it off. Remove any you do not recognise under Settings, Sign-in & security.

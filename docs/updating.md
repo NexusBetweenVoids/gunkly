@@ -48,7 +48,7 @@ Notes:
 - Watchtower itself has the Docker socket; keep it off any published port (the example publishes none, and only Gunkly on the same Docker network can reach it).
 - In this mode Watchtower stops checking on a schedule; add `WATCHTOWER_HTTP_API_PERIODIC_POLLS: "true"` if you also want that.
 - Check your Watchtower version's documentation for how it expects the token; Gunkly sends `Authorization: Bearer <token>`.
-- An updater only pulls new images for the tag you run: with `ghcr.io/nexusbetweenvoids/gunkly:0.15` you get 0.15.x fixes, with `latest` every release.
+- An updater only pulls new images for the tag you run: with `ghcr.io/nexusbetweenvoids/gunkly:0.16` you get 0.16.x fixes, with `latest` every release.
 
 ### Example: Portainer
 
