@@ -56,7 +56,7 @@ const subscribeCalls = (page: Page) => page.evaluate(() => (window as unknown as
 
 test('account: notifications are ordered this device, email, then messaging apps; each case explains itself', async ({ world }) => {
   const u = await world.newUser();
-  const h = await world.household(u);
+  await world.household(u);
   const { page } = await u.open();
   await page.goto('/settings/notifications');
   // Nothing is on yet: the page says so first.
