@@ -132,6 +132,10 @@ Legal and compliance documents for the maintainer's hosted service are kept outs
 | Calendar feeds per user | 10 |
 | Outgoing webhooks per household (only while the admin enables webhooks) | 10 |
 | API tokens per user (active) | 20 |
+| Connected apps (OAuth grants) per user | 20 |
+| Registered OAuth clients, instance-wide | 1,000 (at the cap the oldest unused client is evicted) |
+| Unused OAuth clients per registering IP (IPv6 by /64) | 20 |
+| AI chore suggestions per user | 50 per 24 hours |
 | Passkeys per user | 20 |
 | Push notification devices (Web Push subscriptions) per user | 10 |
 | Sign-ups per IP per hour (open sign-up on) | 5 |

@@ -126,9 +126,6 @@ func TestSQLitePragmas(t *testing.T) {
 			}
 		}
 	}
-	if err := d.IncrementalVacuum(ctx, 10); err != nil {
-		t.Fatal(err)
-	}
 }
 
 func TestSQLiteBackup(t *testing.T) {

@@ -1,6 +1,6 @@
-# 0019: Configuration in the app, environment wins
+# 0019. Configuration in the app, environment wins
 
-Status: accepted (0.6.0)
+Status: Accepted (0.6.0)
 
 ## Context
 

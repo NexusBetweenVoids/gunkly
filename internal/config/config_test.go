@@ -230,8 +230,8 @@ func TestBasePath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", in, err)
 		}
-		if c.BaseURL != want[0] || c.BasePath() != want[1] {
-			t.Errorf("%s: BaseURL %q BasePath %q, want %q %q", in, c.BaseURL, c.BasePath(), want[0], want[1])
+		if c.BaseURL != want[0] || BasePathOf(c.BaseURL) != want[1] {
+			t.Errorf("%s: BaseURL %q BasePath %q, want %q %q", in, c.BaseURL, BasePathOf(c.BaseURL), want[0], want[1])
 		}
 	}
 }

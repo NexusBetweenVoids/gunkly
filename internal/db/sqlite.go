@@ -71,20 +71,3 @@ func (db *DB) Backup(ctx context.Context, w io.Writer) error {
 	_, err = io.Copy(w, f)
 	return err
 }
-
-// IncrementalVacuum returns up to pages free pages to the filesystem without
-// blocking like a full VACUUM. A no-op on Postgres (autovacuum handles it).
-func (db *DB) IncrementalVacuum(ctx context.Context, pages int) error {
-	if db.Dialect != SQLite || pages <= 0 {
-		return nil
-	}
-	// PRAGMA does not accept bound parameters; pages is an int.
-	rows, err := db.QueryContext(ctx, fmt.Sprintf("PRAGMA incremental_vacuum(%d)", pages))
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	for rows.Next() {
-	}
-	return rows.Err()
-}

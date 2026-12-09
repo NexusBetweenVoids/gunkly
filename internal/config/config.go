@@ -450,10 +450,6 @@ func validBasePath(p string) bool {
 	return true
 }
 
-// BasePath is the path prefix Gunkly is served under ("/gunkly"), taken from
-// GUNKLY_BASE_URL; "" when it is served at the root.
-func (c *Config) BasePath() string { return BasePathOf(c.BaseURL) }
-
 // BasePathOf returns the path prefix of a base URL ("" for none).
 func BasePathOf(base string) string {
 	u, err := url.Parse(base)
