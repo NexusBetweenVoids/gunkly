@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Removed
+
+- The old addresses `/account/…` and `/households/{id}/…`, which have pointed to Settings since it became one screen. Bookmarks to them now show "Page not found"; use `/settings/…` instead.
+
 ## [0.16.0] - 2026-12-04
 
 ### Added

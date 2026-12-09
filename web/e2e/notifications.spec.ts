@@ -113,7 +113,7 @@ test('account: notifications are ordered this device, email, then messaging apps
   await expect(iosPage.getByTestId('push-unsupported')).toContainText('Safari');
 
   // Household settings explain what a household channel does.
-  await page.goto(`/households/${h.id}/notifications`);
+  await page.goto('/settings/household-notifications');
   await expect(page.getByRole('region', { name: 'Household notification channels' }).getByText(/family Telegram or Discord group/)).toBeVisible();
 });
 

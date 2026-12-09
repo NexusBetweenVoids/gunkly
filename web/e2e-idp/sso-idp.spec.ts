@@ -86,7 +86,7 @@ test('a password account links single sign-on and then signs in with it', async 
   await signed.call('POST', '/session', { login: username, password: PASSWORD });
   const page = await (await browser.newContext({ storageState: await signed.ctx.storageState() })).newPage();
 
-  await page.goto('/account/security');
+  await page.goto('/settings/security');
   const section = page.getByRole('region', { name: 'Single sign-on' });
   await expect(section.getByText('Not linked', { exact: true })).toBeVisible();
   await section.getByRole('button', { name: 'Link', exact: true }).click();
@@ -110,7 +110,7 @@ test('an account with only single sign-on confirms a sensitive action through th
   await throughProvider(page, GUNKLY, () => page.getByRole('link', { name: `Sign in with ${NAME}` }).click(), USERS.sso);
 
   // Setting a password is a sensitive action; this account has none, so it must confirm through the provider.
-  await page.goto('/account/security');
+  await page.goto('/settings/security');
   await page.getByRole('region', { name: 'Password', exact: true }).getByRole('button', { name: 'Set one' }).click();
   await page.getByLabel('New password', { exact: true }).fill('another-ci-only-password');
   await page.getByLabel('Confirm new password').fill('another-ci-only-password');

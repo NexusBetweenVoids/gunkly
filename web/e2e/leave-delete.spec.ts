@@ -8,7 +8,7 @@ test('leaving as the last owner asks who takes over, then hands the household on
   await heir.api.post(`/invites/${inv.token}/accept`);
 
   const { page } = await owner.open();
-  await page.goto(`/households/${h.id}/data`);
+  await page.goto('/settings/household-data');
   await page.getByRole('region', { name: 'Leave household' }).getByRole('button', { name: 'Leave household' }).click();
   await page.getByRole('dialog', { name: `Leave ${h.name}?` }).getByRole('button', { name: 'Leave household' }).click();
 
@@ -27,7 +27,7 @@ test('leaving as the only member asks to confirm deleting the household', async 
   const u = await world.newUser();
   const h = await world.household(u);
   const { page } = await u.open();
-  await page.goto(`/households/${h.id}/data`);
+  await page.goto('/settings/household-data');
   const card = page.getByRole('region', { name: 'Leave household' });
   await expect(card).toContainText('permanently delete'); // said up front, not "until someone invites you again"
   await card.getByRole('button', { name: 'Leave household' }).click();

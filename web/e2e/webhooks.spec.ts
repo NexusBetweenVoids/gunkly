@@ -25,7 +25,7 @@ test('webhooks: admin enables, owner adds one, secret shown once, test is delive
     const { page } = await owner.open();
 
     // Off by default: nothing is offered and the routes do not exist.
-    await page.goto(`/households/${h.id}/connections`);
+    await page.goto('/settings/household-connections');
     await expect(page.getByRole('heading', { name: 'Calendar feeds', level: 2 })).toBeVisible();
     await expect(page.getByText('Webhooks (advanced)')).toHaveCount(0);
     expect((await owner.api.ctx.get(`/api/v1/households/${h.id}/webhooks`)).status()).toBe(404);

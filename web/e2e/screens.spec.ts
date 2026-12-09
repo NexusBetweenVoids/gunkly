@@ -54,7 +54,7 @@ test('axe WCAG 2.2 AA and no overflow on every main screen, light and dark', asy
   }
 
   // Dialogs are screens too.
-  await page.goto(`/households/${h.id}/notifications`);
+  await page.goto('/settings/household-notifications');
   await page.getByRole('region', { name: 'Household notification channels' }).getByRole('button', { name: 'Add channel' }).click();
   await expect(page.getByRole('dialog').getByLabel('Service', { exact: true })).toBeVisible();
   for (const theme of ['light', 'dark'] as const) {

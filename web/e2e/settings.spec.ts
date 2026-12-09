@@ -16,7 +16,7 @@ test('household settings: areas, calendar feed, notification channel from the se
   const u = await world.newUser();
   const h = await world.household(u, undefined, { areas: true });
   const { page } = await u.open();
-  await page.goto(`/households/${h.id}/general`);
+  await page.goto('/settings/household-general');
 
   // Areas: add, rename, delete.
   const areas = page.getByRole('region', { name: 'Areas' });
@@ -35,7 +35,7 @@ test('household settings: areas, calendar feed, notification channel from the se
   await expect(areas.getByText(`${name} 2`, { exact: true })).toHaveCount(0);
 
   // Feed: create (address shown once), regenerate, revoke.
-  await page.goto(`/households/${h.id}/connections`);
+  await page.goto('/settings/household-connections');
   const feeds = page.getByRole('region', { name: 'Calendar feeds' });
   await feeds.getByRole('button', { name: 'Create feed' }).click();
   await expect(feeds.getByText(/\/ical\/.+\.ics$/)).toBeVisible();
@@ -50,7 +50,7 @@ test('household settings: areas, calendar feed, notification channel from the se
   const enabled = (await u.api.get<{ enabledNotificationKinds: string[] }>('/notification-kinds')).enabledNotificationKinds;
   expect(enabled).toContain('discord');
   expect(enabled).not.toContain('gotify');
-  await page.goto(`/households/${h.id}/notifications`);
+  await page.goto('/settings/household-notifications');
   const channels = page.getByRole('region', { name: 'Household notification channels' });
   await channels.getByRole('button', { name: 'Add channel' }).click();
   const dlg = page.getByRole('dialog');

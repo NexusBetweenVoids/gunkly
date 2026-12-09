@@ -5,7 +5,7 @@ test('invite link: owner creates it, a second user registers in a new context, t
   const h = await world.household(owner);
   const c = await world.chore(owner, h, { name: uniq('Shared ') });
   const { page } = await owner.open();
-  await page.goto(`/households/${h.id}/people`);
+  await page.goto('/settings/household-people');
 
   const invites = page.getByRole('region', { name: 'Invites' });
   await invites.getByLabel('Role').selectOption('guest');

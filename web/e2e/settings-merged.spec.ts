@@ -1,7 +1,7 @@
 import { axe, expect, headerItem, test } from './helpers';
 import { IDP_CLIENT } from './idp';
 
-test('one Settings screen: your groups, then the current household; old addresses move there', async ({ world }) => {
+test('one Settings screen: your groups, then the current household; old addresses are gone', async ({ world }) => {
   const u = await world.newUser();
   const h1 = await world.household(u);
   const h2 = await world.household(u);
@@ -14,24 +14,18 @@ test('one Settings screen: your groups, then the current household; old addresse
   await expect(nav.getByRole('link', { name: 'People', exact: true })).toBeVisible();
   await axe(page, 'settings');
 
-  // An old household address picks that household and opens its group here.
-  await page.goto(`/households/${h1.id}/people`);
-  await expect(page).toHaveURL(/\/settings\/household-people$/);
-  await expect(nav.getByRole('heading', { name: h1.name, exact: true })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Members' })).toBeVisible();
-  await page.goto(`/households/${h2.id}`);
-  await expect(page).toHaveURL(/\/settings\/household$/);
-  await expect(nav.getByRole('heading', { name: h2.name, exact: true })).toBeVisible();
   // Switching household in the header switches the household part.
   await page.getByLabel('Household', { exact: true }).selectOption(h1.id);
   await expect(nav.getByRole('heading', { name: h1.name, exact: true })).toBeVisible();
+  await page.goto('/settings/household-people');
+  await expect(page.getByRole('region', { name: 'Members' })).toBeVisible();
+  await page.getByLabel('Household', { exact: true }).selectOption(h2.id);
+  await expect(nav.getByRole('heading', { name: h2.name, exact: true })).toBeVisible();
 
-  // Old account addresses keep their group (and query).
+  // Addresses from before Settings was one screen are gone.
   await page.goto('/account/security');
-  await expect(page).toHaveURL(/\/settings\/security$/);
-  await expect(page.getByRole('region', { name: 'Password' })).toBeVisible();
-  // Someone else's household is not found, not shown.
-  await page.goto('/households/0190f0f0-0000-7000-8000-000000000000/people');
+  await expect(page.getByText('Page not found')).toBeVisible();
+  await page.goto(`/households/${h1.id}/people`);
   await expect(page.getByText('Page not found')).toBeVisible();
 });
 
