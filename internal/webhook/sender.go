@@ -44,9 +44,6 @@ func NewSender(guard func(context.Context) bool, version string, now func() time
 		guard: guard, version: version, now: now}
 }
 
-// Guarded reports whether the guard is on now.
-func (s *Sender) Guarded(ctx context.Context) bool { return s.guard(ctx) }
-
 // Send delivers d to rawURL signed with secret. The result's Error is a coarse,
 // fixed category (never the URL, an address or the response): it is shown to
 // owners and logged. retry says whether trying again can help.

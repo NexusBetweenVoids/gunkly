@@ -526,12 +526,6 @@ func (t *tx) deliveryLog(ctx context.Context, where string, p DeliveryPage, args
 	return out, rows.Err()
 }
 
-// ListHouseholdDeliveries is the household's delivery log: deliveries to its
-// household channels plus the actor's own. Member or owner.
-func (s *Store) ListHouseholdDeliveries(ctx context.Context, a Actor, householdID string, limit int) ([]Delivery, error) {
-	return s.ListHouseholdDeliveriesPage(ctx, a, householdID, DeliveryPage{Limit: limit})
-}
-
 // ListHouseholdDeliveriesPage is ListHouseholdDeliveries with a cursor.
 func (s *Store) ListHouseholdDeliveriesPage(ctx context.Context, a Actor, householdID string, p DeliveryPage) ([]Delivery, error) {
 	var out []Delivery

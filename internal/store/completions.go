@@ -193,16 +193,6 @@ func (s *Store) ListCompletions(ctx context.Context, a Actor, householdID, chore
 	return out, err
 }
 
-// RevertCompletion marks a completion reverted (kept for the audit trail).
-// Member or owner. If it is the chore's latest active completion, the chore's
-// previous due date is restored (and a one-off chore is un-archived).
-// ErrConflict if already reverted.
-func (s *Store) RevertCompletion(ctx context.Context, a Actor, householdID, completionID string) error {
-	return s.write(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
-		return t.revertCompletion(ctx, householdID, completionID, a.UserID, s.nowMS())
-	})
-}
-
 // revertCompletion is RevertCompletion's body inside t, after authorization.
 func (t *tx) revertCompletion(ctx context.Context, householdID, completionID, actorID string, now int64) error {
 	var choreID, prevDueDate, kind string
