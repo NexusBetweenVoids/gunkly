@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-12
+
 ### Added
 
 - Chores can repeat yearly: "How often" has a Yearly button, so a boiler service every 2 years is Yearly, 2. Chores that repeat every 12, 24, ... months now read "Every year", "Every 2 years" everywhere, for AI assistants too. The API still stores months.
