@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-12
+
 ### Added
 
 - Single sign-on can be the only way to sign in (Administration, Sign-up & sign-in, "Only allow single sign-on"): passwords, passkeys, password reset and sign-up are then closed. Gunkly first lists the accounts that are not linked and only accepts it after you signed in through the provider yourself. Locked out? `gunkly admin allow-password-login` on the server brings passwords and passkeys back at once, as does `GUNKLY_SSO_ONLY=false` with a restart.
