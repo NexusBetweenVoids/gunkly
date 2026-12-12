@@ -51,7 +51,7 @@ func (s *Store) SSOIdentityForUser(ctx context.Context, userID, issuer string) (
 	return scanSSO(s.db.QueryRowContext(ctx, s.d.Rebind("SELECT "+ssoCols+" FROM sso_identities WHERE user_id = ? AND issuer = ?"), userID, issuer))
 }
 
-// TouchSSO records a sign-in with the identity.
+// TouchSSO records that the provider confirmed the identity (a sign-in or a step-up).
 func (s *Store) TouchSSO(ctx context.Context, id string) error {
 	return s.inTx(ctx, true, func(t *tx) error {
 		_, err := t.exec(ctx, "UPDATE sso_identities SET last_used_at = ? WHERE id = ?", s.nowMS(), id)
@@ -75,9 +75,11 @@ func (s *Store) LinkSSO(ctx context.Context, userID, keepSessionID, issuer, subj
 	})
 }
 
+// insertSSO adds an identity. It counts as just used: it only ever follows a
+// completed trip to the provider.
 func (t *tx) insertSSO(ctx context.Context, userID, issuer, subject string, now int64) error {
-	_, err := t.exec(ctx, "INSERT INTO sso_identities (id, user_id, issuer, subject, created_at) VALUES (?, ?, ?, ?, ?)",
-		ids.New(), userID, issuer, subject, now)
+	_, err := t.exec(ctx, "INSERT INTO sso_identities (id, user_id, issuer, subject, created_at, last_used_at) VALUES (?, ?, ?, ?, ?, ?)",
+		ids.New(), userID, issuer, subject, now, now)
 	return conflict(err)
 }
 

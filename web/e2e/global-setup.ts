@@ -15,6 +15,8 @@ export const stateFile = join(here, '.out', 'state.json');
 export const mailFile = join(here, '.out', 'mail.jsonl');
 /** The second server, served under the path prefix /sub (sub-path hosting): its address and setup code. */
 export const prefixFile = join(here, '.out', 'prefix.json');
+/** The third server, for single sign-on as the only way in: address, setup code, and how to run its command line. */
+export const ssoOnlyFile = join(here, '.out', 'sso-only.json');
 /** The fake OpenID Connect provider's address (see idp.ts), for the single sign-on specs. */
 export const idpFile = join(here, '.out', 'idp.txt');
 
@@ -83,33 +85,40 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
   mkdirSync(dirname(stateFile), { recursive: true });
   writeFileSync(stateFile, JSON.stringify({ setupCode: code }));
 
-  // A second server on its own database, mounted under /sub (e2e/prefix.spec.ts).
-  const pport = process.env.E2E_PREFIX_PORT!;
-  const pserver: ChildProcess = spawn(bin, ['serve'], {
-    cwd: dir,
-    env: {
+  // More servers, each on its own database, for settings that would get in the other specs' way.
+  const others: ChildProcess[] = [];
+  const another = async (name: string, oport: string, path: string, extra: NodeJS.ProcessEnv = {}) => {
+    const url = `http://localhost:${oport}${path}`;
+    const env = {
       PATH: process.env.PATH,
-      GUNKLY_DATABASE_URL: `sqlite://${join(dir, 'prefix.db')}`,
-      GUNKLY_LISTEN_ADDR: `127.0.0.1:${pport}`,
-      GUNKLY_BASE_URL: `http://localhost:${pport}/sub`,
+      GUNKLY_DATABASE_URL: `sqlite://${join(dir, `${name}.db`)}`,
+      GUNKLY_LISTEN_ADDR: `127.0.0.1:${oport}`,
+      GUNKLY_BASE_URL: url,
       GUNKLY_SECRET_KEYS: `1:${key}`,
       GUNKLY_LOG_LEVEL: 'info',
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let plog = '';
-  pserver.stdout!.on('data', (b: Buffer) => (plog += b.toString()));
-  pserver.stderr!.on('data', (b: Buffer) => (plog += b.toString()));
-  let pcode = '';
-  for (const until = Date.now() + 30_000; Date.now() < until && !pcode; ) {
-    pcode = /setup_code"?[=:]\s*"?([A-Za-z0-9-]+)/.exec(plog)?.[1] ?? '';
-    if (!pcode) await new Promise((r) => setTimeout(r, 100));
-  }
-  if (!pcode) throw new Error(`prefix server: setup code not found in log:\n${plog}`);
-  writeFileSync(prefixFile, JSON.stringify({ url: `http://localhost:${pport}/sub`, setupCode: pcode }));
+      ...extra,
+    };
+    const proc = spawn(bin, ['serve'], { cwd: dir, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    others.push(proc);
+    let out = '';
+    proc.stdout!.on('data', (b: Buffer) => (out += b.toString()));
+    proc.stderr!.on('data', (b: Buffer) => (out += b.toString()));
+    let setupCode = '';
+    for (const until = Date.now() + 30_000; Date.now() < until && !setupCode; ) {
+      setupCode = /setup_code"?[=:]\s*"?([A-Za-z0-9-]+)/.exec(out)?.[1] ?? '';
+      if (!setupCode) await new Promise((r) => setTimeout(r, 100));
+    }
+    if (!setupCode) throw new Error(`${name} server: setup code not found in log:\n${out}`);
+    return { url, setupCode, bin, env };
+  };
+  // Mounted under /sub (e2e/prefix.spec.ts).
+  writeFileSync(prefixFile, JSON.stringify(await another('prefix', process.env.E2E_PREFIX_PORT!, '/sub')));
+  // Single sign-on as the only way in (e2e/sso-only.spec.ts).
+  const oidc = { GUNKLY_OIDC_ISSUER: idp.url, GUNKLY_OIDC_CLIENT_ID: IDP_CLIENT, GUNKLY_OIDC_CLIENT_SECRET: IDP_SECRET, GUNKLY_OIDC_NAME: 'Test IdP' };
+  writeFileSync(ssoOnlyFile, JSON.stringify(await another('sso-only', process.env.E2E_SSO_PORT!, '', oidc)));
 
   return async () => {
-    pserver.kill('SIGTERM');
+    for (const p of others) p.kill('SIGTERM');
     server.kill('SIGTERM');
     await smtp.close();
     await idp.close();

@@ -703,14 +703,14 @@ func TestNewRoutesDeclareTheirPolicies(t *testing.T) {
 	e := newEnv(t)
 	want := map[string]policy{
 		"GET /api/v1/instance":                      public,
-		"GET /api/v1/signup/challenge":              publicRateLimited(rateSignup),
-		"POST /api/v1/signup":                       publicRateLimited(rateSignup),
+		"GET /api/v1/signup/challenge":              publicRateLimited(rateSignup).closedBySSO(),
+		"POST /api/v1/signup":                       publicRateLimited(rateSignup).closedBySSO(),
 		"POST /api/v1/account/email/verify":         publicRateLimited(rateVerify),
 		"POST /api/v1/account/email/verify/preview": publicRateLimited(rateVerify),
 		"POST /api/v1/account/email/resend":         session.noToken().withRate(rateEmail),
 		"PATCH /api/v1/account/email":               session.noToken().withStepUp().withRate(rateEmail),
-		"POST /api/v1/password-reset/request":       publicRateLimited(rateReset),
-		"POST /api/v1/password-reset/confirm":       publicRateLimited(rateReset),
+		"POST /api/v1/password-reset/request":       publicRateLimited(rateReset).closedBySSO(),
+		"POST /api/v1/password-reset/confirm":       publicRateLimited(rateReset).closedBySSO(),
 		"POST /api/v1/account/email-otp":            session.noToken().withStepUp().withRate(rateTwoFA),
 		"DELETE /api/v1/account/email-otp":          session.noToken().withStepUp(),
 		"POST /api/v1/account/totp/setup":           session.noToken().withStepUp(),
@@ -720,7 +720,7 @@ func TestNewRoutesDeclareTheirPolicies(t *testing.T) {
 		"POST /api/v1/admin/updates/check":          admin.noToken(),
 		"GET /api/v1/invites/{token}":               publicRateLimited(rateInvite),
 		"POST /api/v1/invites/{token}/accept":       session.noToken().withRate(rateInvite),
-		"POST /api/v1/invites/{token}/register":     publicRateLimited(rateInvite),
+		"POST /api/v1/invites/{token}/register":     publicRateLimited(rateInvite).closedBySSO(),
 	}
 	seen := 0
 	for _, r := range e.srv.routes {

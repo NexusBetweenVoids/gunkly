@@ -9,6 +9,7 @@ export const app = $state({
   user: null as Me | null,
   instance: { openSignup: false, emailEnabled: false, hostedMode: false, requirePow: false } as Instance,
   setupNeeded: false,
+  ended: false, // the session ended on this page (signed out): no automatic single sign-on until it reloads
   households: [] as Household[],
   hhId: '',
 });
@@ -69,6 +70,7 @@ if (typeof document !== 'undefined') {
 /** Adopt a signed-in session response and load what the shell needs. */
 export async function adopt(s: SessionView): Promise<void> {
   app.user = s.user ?? null;
+  app.ended = false;
   app.setupNeeded = false;
   if (app.user && useLanguage(app.user.locale)) return; // reloading in the account's language
   if (app.user) await refreshHouseholds().catch(() => {});
@@ -90,10 +92,14 @@ export async function bootstrap(): Promise<void> {
 }
 
 export function clearSession(): void {
+  app.ended = true; // first: clearing the user already sends the page to /signin
   app.user = null;
   app.households = [];
   app.hhId = '';
 }
+
+/** Where signing out ends: the sign-in page, without automatic single sign-on (it would sign right back in). */
+export const SIGNED_OUT = '/signin?auto=0';
 
 export async function signOut(): Promise<void> {
   // Push belongs to the signed-in person, so this device stops receiving it

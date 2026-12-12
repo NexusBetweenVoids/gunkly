@@ -16,6 +16,7 @@
   let st = $state<Status | null>(null);
   let testTo = $state(app.user?.email ?? '');
   let testing = $state(false);
+  let revision = $state(0); // the provider settings changed: read the sign-in settings again
   let result = $state<{ ok: boolean; text: string } | null>(null);
 
   async function status(): Promise<void> {
@@ -30,6 +31,7 @@
   async function saved(): Promise<void> {
     result = null;
     await status();
+    revision++;
     try {
       app.instance = await api('GET', '/instance'); // sign-in screen and email features follow at once
     } catch {
@@ -141,7 +143,7 @@
       {#snippet after()}
         {#if st?.ssoOn}<div><Button variant="quiet" busy={testing} onclick={testSSO}>{t('svcAdmin.ssoTest')}</Button></div>{/if}
         {#if result}<p role="status" class={result.ok ? '' : 'error-text'}>{result.text}</p>{/if}
-        <SsoAccounts />
+        {#key revision}<SsoAccounts />{/key}
       {/snippet}
     </ConfigCard>
   {/if}

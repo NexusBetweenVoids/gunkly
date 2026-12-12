@@ -2,13 +2,13 @@
 
 Gunkly can sign people in through an identity provider you already run: [Pocket ID](#pocket-id), [Authelia](#authelia), [Authentik](#authentik), [Keycloak](#keycloak), Kanidm, Zitadel, Google and anything else that speaks OpenID Connect. It is **for self-hosted instances only**: in hosted mode the feature does not exist (its routes answer 404 and the settings are refused at start-up).
 
-Password sign-in stays available next to it. There is deliberately no "SSO only" switch.
+Password and passkey sign-in stay available next to it, unless you make it [the only way to sign in](#only-single-sign-on).
 
 <p align="center"><img alt="Sign-in page on a phone with the Sign in with SSO button below the password form" src="assets/screens/signin-passkey-sso-phone-light.png" width="270"></p>
 
 ## What it does
 
-- **Sign in** with a button on the sign-in page ("Sign in with Authelia"). The name is set under Administration, Sign-up & sign-in, "Name on the single sign-on button"; if that is empty, `GUNKLY_OIDC_NAME`; if both are empty the button says "Sign in with SSO". The button appears only when SSO is configured.
+- **Sign in** with a button on the sign-in page ("Sign in with Authelia"). The name is set under Administration, Sign-up & sign-in, "Name on the single sign-on button"; if that is empty, `GUNKLY_OIDC_NAME`; if both are empty the button says "Sign in with SSO". The button appears only when SSO is configured; its text, logo and colours [are yours to choose](#the-button).
 - **Link and unlink** under Settings, Sign-in & security, **Single sign-on**. Linking and unlinking ask you to confirm it is you first. You can unlink only while you still have a password or a passkey to sign in with.
 - **Who is who:** a user is identified by the pair **(issuer, `sub`)**, never by email or username. Gunkly never links an account because an email address matches, so nobody can take over an account by registering its address at the provider.
 - **First sign-in by someone with no linked account:** by default they see that the single sign-on user isn't connected to a Gunkly account yet. They sign in once with their Gunkly password or passkey, and Gunkly then asks **Sign in with {provider} from now on?**, naming the provider account. **Yes, connect them** links it on the spot (and signs out their other devices); **Not now** changes nothing, and Gunkly asks again after the next such attempt. It never links without asking: on a shared computer the provider account can be someone else's. The question is only valid for 10 minutes, in the browser where single sign-on was tried. An administrator can switch on **Create accounts for new single sign-on users** (Administration, Sign-up & sign-in; off by default). Then the first sign-in creates an account: the username comes from `preferred_username` (cleaned up to letters, digits, dot, dash and underscore, and made unique with `-2`, `-3`, ...), the display name from `name`, and the email address is kept **only** when the provider says `email_verified` is true and email is enabled on this instance. Such an account has no password; it can set one under Account (it confirms its identity through the provider first). It does not need one to approve an app on the OAuth consent page of the assistant integration: the page offers **Confirm with {provider}**, which asks the provider to authenticate you again and brings you back to the same request (with a passkey registered, **Confirm with a passkey** works too).
@@ -29,6 +29,7 @@ Set these under `environment:` in your compose file, then restart Gunkly:
 | `GUNKLY_OIDC_CLIENT_SECRET` | Its secret. Leave empty only for a public client (PKCE is always used). |
 | `GUNKLY_OIDC_NAME` | Default name for the button, for example `Authelia` (at most 50 characters). Optional; the admin setting overrides it, and without either the button says "Sign in with SSO". |
 | `GUNKLY_OIDC_SCOPES` | Default `openid profile email`. `openid` is always included. |
+| `GUNKLY_SSO_ONLY` | Only `false`: keeps passwords and passkeys working whatever Administration says ([Locked out](#locked-out)). Does not lock the settings above. |
 
 `GUNKLY_BASE_URL` is required and must be an **https** address (or localhost): the provider sends the browser back to it. Register this redirect URI at the provider:
 
@@ -137,6 +138,45 @@ GUNKLY_OIDC_NAME=Pocket ID
 - **Zitadel:** create a *Web* application with the *Code* flow and PKCE; issuer is your instance URL (for example `https://myinstance.zitadel.cloud`). Enable "User Info inside ID Token" if you want names in the ID token.
 - **Google:** issuer `https://accounts.google.com`; create an OAuth client of type *Web application* with the redirect URI above. Google sends no `preferred_username`, so created accounts get a name from the email address.
 
+## The button
+
+Under Administration, Sign-up & sign-in, **Single sign-on button**:
+
+- **Button text** replaces the whole text, in every language. Leave it empty for "Sign in with {name}" in each person's own language.
+- **Logo:** any image. Your browser scales it down to a small PNG, which is stored in Gunkly's database and shown to everyone who opens the sign-in page.
+- **Colours** for background, text and border, for the light and the dark theme. The dark theme uses the light theme's colours where it has none of its own. A preview shows both, with a warning when the text is hard to read.
+- **Show it above the password form** makes it the first thing on the page.
+
+## Sign in automatically
+
+**Sign in automatically** sends signed-out visitors straight to your provider. If they are already signed in there, they never see a sign-in page and land on the page they opened. The sign-in page still shows after signing out, after an error, and at `https://<your address>/signin?auto=0`.
+
+Signing out of Gunkly does not sign anyone out at the provider, so on a shared computer the next visitor may be signed in as the previous person. Sign out at the provider too.
+
+## Only single sign-on
+
+**Only allow single sign-on** turns off every other way in: passwords, passkeys, password reset, sign-up and registering with an invite. People who are signed in stay signed in, access tokens (Home Assistant, AI assistants) keep working, and confirming a sensitive action with a password or passkey still works.
+
+1. Link your own account first (Settings, Sign-in & security, **Single sign-on**).
+2. Ask everyone else to do the same. When you press **Only allow single sign-on**, Gunkly lists the accounts that are not linked: those people could no longer sign in, or, with **Create accounts for new single sign-on users** on, would get a new, empty account.
+3. Gunkly only accepts it if you came back from the provider in the last 10 minutes; otherwise it offers to confirm through the provider first.
+
+New people, also those with an invite, can only join while **Create accounts for new single sign-on users** is on.
+
+It belongs to the provider it was tested with. Changing the provider's settings in Administration turns it off; so does another issuer. A provider that is merely down does not: then nobody can sign in until it is back, or until you use the way back below.
+
+### Locked out
+
+You need access to the server. Either run:
+
+```bash
+docker compose exec gunkly /gunkly admin allow-password-login
+```
+
+It works at once, without a restart, and the administrators get an email when email is set up. An administrator without a password gets one with `docker compose exec gunkly /gunkly admin reset-password <user>`.
+
+Or, if you cannot run a command in the container, set `GUNKLY_SSO_ONLY=false` and restart. Then sign in, turn **Only allow single sign-on** off in Administration, and remove the variable: while the setting is still on, it applies again as soon as the variable is gone.
+
 ## When something goes wrong
 
 The sign-in page shows a short message and the server log has the reason (never the tokens). Common causes:
@@ -144,5 +184,6 @@ The sign-in page shows a short message and the server log has the reason (never 
 - *The provider can't be reached:* check `GUNKLY_OIDC_ISSUER` can be opened from the Gunkly container (the discovery URL must answer with JSON).
 - *Didn't work, no further detail:* the issuer in the discovery document differs from `GUNKLY_OIDC_ISSUER` (check the trailing slash), the redirect URI at the provider differs from the one above, the client secret is wrong, or the provider signs ID tokens with an algorithm Gunkly does not accept (HS256).
 - *Not connected to a Gunkly account yet:* sign in once with your Gunkly password or passkey and answer **Yes, connect them**, or ask an administrator to allow creating accounts.
+- *Nobody can sign in since single sign-on is the only way:* see [Locked out](#locked-out).
 
-Design details: [ADR 0018](adr/0018-passkeys-and-sso.md); configuring it in the app: [ADR 0019](adr/0019-configuration-in-the-app.md).
+Design details: [ADR 0018](adr/0018-passkeys-and-sso.md); configuring it in the app: [ADR 0019](adr/0019-configuration-in-the-app.md); the only way in, automatic sign-in and the button: [ADR 0020](adr/0020-sso-only-and-sign-in-page.md).

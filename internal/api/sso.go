@@ -235,7 +235,11 @@ func (s *Server) ssoLogin(w http.ResponseWriter, r *http.Request, c *call, st ss
 		}
 		if !set.SSOCreateAccounts {
 			s.rememberSSO(w, id)
-			s.redirect(w, r, landing(st, false, "no_account"))
+			code := "no_account"
+			if s.ssoOnly(set) {
+				code = "no_account_only" // signing in with a password to link is not possible
+			}
+			s.redirect(w, r, landing(st, false, code))
 			return nil
 		}
 		u, ident, err = s.ssoCreateAccount(ctx, c, id)
@@ -280,6 +284,9 @@ func (s *Server) ssoSessionFlow(w http.ResponseWriter, r *http.Request, c *call,
 		own, err := s.st.SSOIdentityForUser(ctx, u.ID, id.Issuer)
 		if err != nil || own.Subject != id.Subject {
 			return refused("subject") // another provider account than the one linked
+		}
+		if err := s.st.TouchSSO(ctx, own.ID); err != nil { // the trip worked (see ssoProofWindow)
+			s.log.Error("sso touch", "err", err)
 		}
 		// The request said max_age=0, so the provider must say when the user
 		// authenticated (OIDC Core 3.1.2.1); without auth_time it may have
@@ -397,6 +404,7 @@ func ssoUsername(raw string) string {
 
 type ssoStatus struct {
 	Name      string     `json:"name"`
+	Only      bool       `json:"only"` // the only way to sign in: it cannot be unlinked
 	Linked    bool       `json:"linked"`
 	LinkedAt  *time.Time `json:"linkedAt"`
 	CanUnlink bool       `json:"canUnlink"` // there is a password or a passkey to sign in with instead
@@ -439,6 +447,13 @@ func (s *Server) getSSO(w http.ResponseWriter, r *http.Request, c *call) error {
 		return errNotFound // switched off meanwhile
 	}
 	v := ssoStatus{Name: s.ssoName(r.Context()), CanUnlink: c.user.HasPassword() || c.user.Passkeys > 0}
+	set, err := s.st.InstanceSettings(r.Context())
+	if err != nil {
+		return err
+	}
+	if s.ssoOnly(set) {
+		v.Only, v.CanUnlink = true, false
+	}
 	ident, err := s.st.SSOIdentityForUser(r.Context(), c.user.ID, sp.Issuer())
 	switch {
 	case err == nil:
@@ -477,6 +492,9 @@ func (s *Server) unlinkSSO(w http.ResponseWriter, r *http.Request, c *call) erro
 	sp := s.cur().sso
 	if sp == nil {
 		return errNotFound // switched off meanwhile
+	}
+	if s.localLoginClosed(r.Context()) != nil {
+		return errf(http.StatusConflict, "sso_only_unlink") // it is the only way to sign in
 	}
 	err := s.st.UnlinkSSO(r.Context(), c.user.ID, c.sess.ID, sp.Issuer())
 	if errors.Is(err, store.ErrConflict) {

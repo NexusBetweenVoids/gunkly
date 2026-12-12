@@ -10,7 +10,8 @@
   import { failure } from './lib/errors';
   import { has, t, type Key } from './lib/i18n';
   import { navigate, route } from './lib/router.svelte';
-  import { app, bootstrap, currentHousehold, selectHousehold, signOut } from './lib/session.svelte';
+  import { safeNext } from './lib/safenext';
+  import { app, bootstrap, currentHousehold, selectHousehold, SIGNED_OUT, signOut } from './lib/session.svelte';
   import { toast } from './lib/toast.svelte';
   import Home from './screens/Home.svelte';
   import NotFound from './screens/NotFound.svelte';
@@ -54,9 +55,28 @@
     else toast(t(has(`err.sso_${code}`) ? (`err.sso_${code}` as Key) : 'err.sso_failed'));
   });
 
+  // Automatic single sign-on: a signed-out visitor goes straight to the provider. Not after signing
+  // out or at /signin?auto=0, not when an attempt just failed (?sso=...), and not twice in a row: if a
+  // sign-in does not stick (blocked cookies), the sign-in page shows instead of a redirect loop.
+  const AUTO_KEY = 'gunkly.autosso';
+  let leaving = $state(false);
+  $effect(() => {
+    if (!app.ready || app.user || app.ended || app.setupNeeded || !app.instance.sso?.auto || route.path !== '/signin' || leaving) return;
+    const q = new URLSearchParams(location.search);
+    if (q.has('sso') || q.get('auto') === '0') return;
+    try {
+      if (Date.now() - Number(sessionStorage.getItem(AUTO_KEY)) < 15_000) return;
+      sessionStorage.setItem(AUTO_KEY, String(Date.now()));
+    } catch {
+      return; // without storage a loop could not be noticed
+    }
+    leaving = true;
+    location.replace(href(`/api/v1/auth/oidc/start?next=${encodeURIComponent(safeNext(q.get('next')))}`));
+  });
+
   async function out(): Promise<void> {
     await signOut();
-    navigate('/signin');
+    navigate(SIGNED_OUT);
   }
   const here = (p: string) => (route.path === p || (p !== '/' && route.path.startsWith(`${p}/`)) ? 'page' : undefined);
 
@@ -127,7 +147,7 @@
 {/if}
 
 <main id="main" class:with-tabs={app.user && app.hhId && !isPublic}>
-  {#if !app.ready}
+  {#if !app.ready || leaving}
     <p role="status" class="muted">{t('common.loading')}</p>
   {:else if route.path === '/signin'}
     {#if !app.user}<SignIn />{/if}

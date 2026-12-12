@@ -5,7 +5,7 @@
   import { failure } from '../../lib/errors';
   import { formatDate, t } from '../../lib/i18n';
   import { navigate } from '../../lib/router.svelte';
-  import { clearSession } from '../../lib/session.svelte';
+  import { clearSession, SIGNED_OUT } from '../../lib/session.svelte';
   import { toast } from '../../lib/toast.svelte';
 
   type Device = { id: string; browser: string; os: string; createdAt: string; lastSeenAt: string; current: boolean };
@@ -28,7 +28,7 @@
       await api('DELETE', `/sessions/${d.id}`);
       if (d.current) {
         clearSession();
-        navigate('/signin');
+        navigate(SIGNED_OUT);
         return;
       }
       toast(t('sessions.revoked'));

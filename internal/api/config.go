@@ -270,8 +270,14 @@ func (s *Server) adminPatchConfig(w http.ResponseWriter, r *http.Request, c *cal
 	}
 	slices.Sort(keys)
 	s.audit(r.Context(), c, c.user.ID, store.AuditAdminSettings, "", map[string]string{"config": strings.Join(keys, ",")})
+	before := s.cur().sso
 	if err := s.applyConfig(r.Context()); err != nil {
 		return err
+	}
+	if s.cur().sso != before { // the provider is kept when nothing about it changed
+		if err := s.dropSSOOnly(r.Context(), c); err != nil {
+			return err
+		}
 	}
 	return s.adminGetConfig(w, r, c)
 }

@@ -72,3 +72,17 @@ func TestOIDCErrors(t *testing.T) {
 		}
 	}
 }
+
+// GUNKLY_SSO_ONLY is a way back in, never a way to switch SSO-only on untested.
+func TestSSOOnlyVariable(t *testing.T) {
+	for v, want := range map[string]bool{"": false, "false": true, "0": true} {
+		if c, err := Load(env(oidcEnv(map[string]string{"GUNKLY_SSO_ONLY": v}))); err != nil || c.SSOOnlyOff != want {
+			t.Errorf("%q: %v %+v", v, err, c)
+		}
+	}
+	for _, v := range []string{"true", "maybe"} {
+		if _, err := Load(env(oidcEnv(map[string]string{"GUNKLY_SSO_ONLY": v}))); err == nil {
+			t.Errorf("%q accepted", v)
+		}
+	}
+}

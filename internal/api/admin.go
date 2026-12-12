@@ -226,6 +226,13 @@ type settingsView struct {
 	// set); SSONameDefault is GUNKLY_OIDC_NAME, used when SSOName is empty.
 	SSOName        string `json:"ssoName"`
 	SSONameDefault string `json:"ssoNameDefault"`
+	// SSOOnly: no other way to sign in (ADR 0020). SSOOnlyOverride: switched on
+	// here, but GUNKLY_SSO_ONLY=false keeps the other ways open.
+	SSOOnly         bool            `json:"ssoOnly"`
+	SSOOnlyOverride bool            `json:"ssoOnlyOverride"`
+	SSOAuto         bool            `json:"ssoAuto"`
+	SSOButton       store.SSOButton `json:"ssoButton"`
+	SSOLogo         string          `json:"ssoLogo"` // path under /api/v1; "" = none
 	// SSO describes the GUNKLY_OIDC_* setup (read-only; never the secret).
 	// SSOAvailable is false in hosted mode, where single sign-on is off.
 	SSOAvailable bool     `json:"ssoAvailable"`
@@ -255,6 +262,7 @@ func (s *Server) adminGetSettings(w http.ResponseWriter, r *http.Request, _ *cal
 		EnabledNotificationKinds: append([]string{}, slices.Sorted(maps.Keys(kindSet(st)))...), AvailableNotificationKinds: notify.AllKinds(),
 		EgressGuard: s.hosted || st.EgressGuard, EgressGuardLocked: s.hosted, UpdateCheck: st.UpdateCheck, SecurityAlerts: st.SecurityAlerts, MCPEnabled: st.MCPEnabled,
 		OAuthEnabled: st.OAuthEnabled, WebhooksEnabled: st.WebhooksEnabled, OAuthPossible: oauthBaseURLOK(s.baseURL), SSOConfigured: sp != nil, SSOCreateAccounts: st.SSOCreateAccounts, SSOName: st.SSOName, SSONameDefault: s.ssoNameDefault(),
+		SSOOnly: s.ssoOnly(st) || s.ssoOnlyOff && st.SSOOnlyIssuer != "", SSOOnlyOverride: s.ssoOnlyOff, SSOAuto: st.SSOAuto, SSOButton: st.SSOButton, SSOLogo: ssoLogoPath(st),
 		InactiveEnabled: st.InactiveEnabled, InactiveWarnAfterDays: st.InactiveWarnAfterDays, InactiveDeleteAfterDays: st.InactiveDeleteAfterDays}
 	v.SSOAvailable, v.SSOCallback = !s.hosted, s.baseURL+"/api/v1/auth/oidc/callback"
 	v.SigninLocation = s.signinLocation()
@@ -291,6 +299,9 @@ func (s *Server) adminPatchSettings(w http.ResponseWriter, r *http.Request, c *c
 		WebhooksEnabled          *bool              `json:"webhooksEnabled"`
 		SSOCreateAccounts        *bool              `json:"ssoCreateAccounts"`
 		SSOName                  *string            `json:"ssoName"`
+		SSOOnly                  *bool              `json:"ssoOnly"`
+		SSOAuto                  *bool              `json:"ssoAuto"`
+		SSOButton                *store.SSOButton   `json:"ssoButton"`
 		InactiveEnabled          *bool              `json:"inactiveEnabled"`
 		InactiveWarnAfterDays    *int               `json:"inactiveWarnAfterDays"`
 		InactiveDeleteAfterDays  *int               `json:"inactiveDeleteAfterDays"`
@@ -307,7 +318,7 @@ func (s *Server) adminPatchSettings(w http.ResponseWriter, r *http.Request, c *c
 		}
 	}
 	upd := store.SettingsUpdate{OpenSignup: in.OpenSignup, RequirePoW: in.RequirePoW,
-		InviteRegistration: in.InviteRegistration, MinPasswordLength: in.MinPasswordLength, Limits: in.Limits, EgressGuard: in.EgressGuard, UpdateCheck: in.UpdateCheck, SecurityAlerts: in.SecurityAlerts, MCPEnabled: in.MCPEnabled, OAuthEnabled: in.OAuthEnabled, WebhooksEnabled: in.WebhooksEnabled, SSOCreateAccounts: in.SSOCreateAccounts, SSOName: in.SSOName,
+		InviteRegistration: in.InviteRegistration, MinPasswordLength: in.MinPasswordLength, Limits: in.Limits, EgressGuard: in.EgressGuard, UpdateCheck: in.UpdateCheck, SecurityAlerts: in.SecurityAlerts, MCPEnabled: in.MCPEnabled, OAuthEnabled: in.OAuthEnabled, WebhooksEnabled: in.WebhooksEnabled, SSOCreateAccounts: in.SSOCreateAccounts, SSOName: in.SSOName, SSOAuto: in.SSOAuto, SSOButton: in.SSOButton,
 		SessionIdleDays: in.SessionIdleDays, SessionMaxDays: in.SessionMaxDays,
 		AuditRetentionDays: in.AuditRetentionDays, DeliveryRetentionDays: in.DeliveryRetentionDays,
 		InactiveEnabled: in.InactiveEnabled, InactiveWarnAfterDays: in.InactiveWarnAfterDays, InactiveDeleteAfterDays: in.InactiveDeleteAfterDays}
@@ -337,6 +348,14 @@ func (s *Server) adminPatchSettings(w http.ResponseWriter, r *http.Request, c *c
 	before, err := s.st.InstanceSettings(ctx)
 	if err != nil {
 		return err
+	}
+	if on := in.SSOOnly; on != nil && (*on && !s.ssoOnly(before) || !*on && before.SSOOnlyIssuer != "") {
+		if upd.SSOOnlyIssuer, err = s.ssoOnlyChange(ctx, c, *on); err != nil {
+			return err
+		}
+	}
+	if b := upd.SSOButton; b != nil {
+		b.Label = strings.TrimSpace(b.Label)
 	}
 	err = s.st.UpdateInstanceSettings(ctx, upd)
 	s.forgetLifetimes()
@@ -372,6 +391,9 @@ func (s *Server) alertSettingChanges(ctx context.Context, c *call, before store.
 	}
 	if powBefore && !powAfter {
 		s.adminChangeAlert(ctx, c, store.AuditPoWOff, "off", "securitypowoff", false, nil)
+	}
+	if was, is := before.SSOOnlyIssuer != "", after.SSOOnlyIssuer != ""; was != is {
+		s.ssoOnlyAlert(ctx, c, is)
 	}
 	if before.EgressGuard && !after.EgressGuard {
 		s.adminChangeAlert(ctx, c, store.AuditEgressGuardOff, "off", "securityegressoff", false, nil)

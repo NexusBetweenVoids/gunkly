@@ -90,7 +90,7 @@ func serve(ctx context.Context, logOut io.Writer) error {
 		TrustedProxies: a.cfg.TrustedProxies, Logger: a.log, Ready: a.ready, Static: dist, HostedMode: a.cfg.HostedMode,
 		PrivacyURL: a.cfg.PrivacyURL, TermsURL: a.cfg.TermsURL, SecurityContact: a.cfg.SecurityContact, SecurityPolicy: a.cfg.SecurityPolicy,
 		Metrics: reg, MetricsToken: a.cfg.MetricsToken, Version: version,
-		PoWMaxNumber: a.cfg.PoWMaxNumber, SMTP: a.smtp(), SSO: a.ssoConfig(),
+		PoWMaxNumber: a.cfg.PoWMaxNumber, SMTP: a.smtp(), SSO: a.ssoConfig(), SSOOnlyOff: a.cfg.SSOOnlyOff,
 	})
 	if err := srv.InitSetup(ctx); err != nil {
 		return err

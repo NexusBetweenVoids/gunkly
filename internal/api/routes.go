@@ -26,7 +26,7 @@ func (s *Server) registerRoutes() {
 
 	// Sessions.
 	s.handle("GET /api/v1/session", public, s.getSession)
-	s.handle("POST /api/v1/session", publicRateLimited(rateLogin), s.login)
+	s.handle("POST /api/v1/session", publicRateLimited(rateLogin).closedBySSO(), s.login)
 	s.handle("DELETE /api/v1/session", session.noToken(), s.logout)
 	s.handle("POST /api/v1/session/step-up", session.noToken().withRate(rateTwoFA), s.stepUp)
 	s.handle("GET /api/v1/sessions", session.noToken(), s.listSessions)
@@ -35,9 +35,9 @@ func (s *Server) registerRoutes() {
 
 	// Passkeys (ADR 0018): passwordless sign-in, passkey as second factor and as
 	// step-up, and the account's own list. Each ceremony is options + finish.
-	s.handle("POST /api/v1/session/passkey/login/options", publicRateLimited(ratePasskey), s.passkeyLoginOptions)
-	s.handle("POST /api/v1/session/passkey/login", publicRateLimited(ratePasskey), s.passkeyLogin)
-	s.handle("POST /api/v1/session/passkey/options", publicRateLimited(ratePasskey), s.passkeySecondOptions)
+	s.handle("POST /api/v1/session/passkey/login/options", publicRateLimited(ratePasskey).closedBySSO(), s.passkeyLoginOptions)
+	s.handle("POST /api/v1/session/passkey/login", publicRateLimited(ratePasskey).closedBySSO(), s.passkeyLogin)
+	s.handle("POST /api/v1/session/passkey/options", publicRateLimited(ratePasskey).closedBySSO(), s.passkeySecondOptions)
 	s.handle("POST /api/v1/session/step-up/passkey/options", session.noToken().withRate(ratePasskey), s.passkeyStepUpOptions)
 	s.handle("GET /api/v1/account/passkeys", session.noToken(), s.listPasskeys)
 	s.handle("POST /api/v1/account/passkeys/options", session.noToken().withStepUp().withRate(ratePasskey), s.passkeyRegisterOptions)
@@ -50,6 +50,7 @@ func (s *Server) registerRoutes() {
 	sso := publicRateLimited(rateSSO).ssoOnly()
 	s.handle("GET /api/v1/auth/oidc/start", sso, s.ssoStart)
 	s.handle("GET /api/v1/auth/oidc/callback", sso, s.ssoCallback)
+	s.handle("GET /api/v1/sso/logo", public, s.ssoLogo) // 404 while single sign-on is off
 	s.handle("GET /api/v1/account/sso", session.noToken().withRate(rateSSO).ssoOnly(), s.getSSO)
 	s.handle("POST /api/v1/account/sso/link", session.noToken().withStepUp().withRate(rateSSO).ssoOnly(), s.linkSSO)
 	// No step-up: the offer only exists for the session that just signed in in full (sso_offer.go).
@@ -60,16 +61,16 @@ func (s *Server) registerRoutes() {
 
 	// What this instance offers, and open sign-up with proof of work.
 	s.handle("GET /api/v1/instance", public, s.getInstance)
-	s.handle("GET /api/v1/signup/challenge", publicRateLimited(rateSignup), s.signupChallenge)
-	s.handle("POST /api/v1/signup", publicRateLimited(rateSignup), s.signup)
+	s.handle("GET /api/v1/signup/challenge", publicRateLimited(rateSignup).closedBySSO(), s.signupChallenge)
+	s.handle("POST /api/v1/signup", publicRateLimited(rateSignup).closedBySSO(), s.signup)
 
 	// Email: verification, address change, password reset, emailed codes.
 	s.handle("POST /api/v1/account/email/verify", publicRateLimited(rateVerify), s.verifyEmail)
 	s.handle("POST /api/v1/account/email/verify/preview", publicRateLimited(rateVerify), s.previewVerifyEmail)
 	s.handle("POST /api/v1/account/email/resend", session.noToken().withRate(rateEmail), s.resendVerification)
 	s.handle("PATCH /api/v1/account/email", session.noToken().withStepUp().withRate(rateEmail), s.changeEmail)
-	s.handle("POST /api/v1/password-reset/request", publicRateLimited(rateReset), s.requestPasswordReset)
-	s.handle("POST /api/v1/password-reset/confirm", publicRateLimited(rateReset), s.confirmPasswordReset)
+	s.handle("POST /api/v1/password-reset/request", publicRateLimited(rateReset).closedBySSO(), s.requestPasswordReset)
+	s.handle("POST /api/v1/password-reset/confirm", publicRateLimited(rateReset).closedBySSO(), s.confirmPasswordReset)
 	s.handle("GET /api/v1/account/recovery-codes", session.noToken(), s.getRecoveryCodes)
 	s.handle("POST /api/v1/account/recovery-codes", session.noToken().withStepUp(), s.newRecoveryCodes)
 	s.handle("POST /api/v1/account/email-otp", session.noToken().withStepUp().withRate(rateTwoFA), s.enableEmailOTP)
@@ -99,7 +100,7 @@ func (s *Server) registerRoutes() {
 	s.handle("DELETE /api/v1/households/{hh}/invites/{invite}", owner.noToken(), s.revokeInvite)
 	s.handle("GET /api/v1/invites/{token}", publicRateLimited(rateInvite), s.previewInvite)
 	s.handle("POST /api/v1/invites/{token}/accept", session.noToken().withRate(rateInvite), s.acceptInvite)
-	s.handle("POST /api/v1/invites/{token}/register", publicRateLimited(rateInvite), s.registerWithInvite)
+	s.handle("POST /api/v1/invites/{token}/register", publicRateLimited(rateInvite).closedBySSO(), s.registerWithInvite)
 
 	// Areas, chores and everything that happens to a chore.
 	s.handle("GET /api/v1/templates", session.withToken(store.ScopeRead), s.listTemplates)
@@ -179,6 +180,9 @@ func (s *Server) registerRoutes() {
 	s.handle("GET /api/v1/admin/services", admin.noToken(), s.adminServiceStatus)
 	s.handle("POST /api/v1/admin/email/test", admin.noToken(), s.adminTestEmail)
 	s.handle("POST /api/v1/admin/sso/test", admin.noToken(), s.adminTestSSO)
+	s.handle("GET /api/v1/admin/sso/unlinked", admin.noToken(), s.adminSSOUnlinked)
+	s.handle("POST /api/v1/admin/sso/logo", admin.noToken().withStepUp(), s.adminSetSSOLogo)
+	s.handle("DELETE /api/v1/admin/sso/logo", admin.noToken().withStepUp(), s.adminDeleteSSOLogo)
 
 	s.registerLinkAndNotifyRoutes()
 	s.registerWebhookRoutes()

@@ -236,6 +236,8 @@
   "err.sso_denied": "L’authentification unique a été annulée.",
   "err.sso_unavailable": "Le fournisseur d’authentification unique est injoignable pour le moment.",
   "err.sso_no_account": "Cet utilisateur d’authentification unique n’est pas encore associé à un compte Gunkly. Connecte-toi une fois avec ton mot de passe Gunkly ou ta clé d’accès, et tu pourras les associer juste après. Pas de compte Gunkly ? Demande à un administrateur.",
+  "err.sso_no_account_only": "Cet utilisateur d’authentification unique n’est pas associé à un compte Gunkly. Demande à un administrateur.",
+  "err.sso_only": "Ici, la connexion se fait uniquement par authentification unique.",
   "err.sso_offer_expired": "Cela a pris trop de temps, rien n’a été associé. Tu peux toujours associer l’authentification unique dans Paramètres, Connexion et sécurité.",
   "err.sso_already_linked": "Cet utilisateur d’authentification unique (ou ce compte) est déjà associé.",
   "err.sso_last_login": "Ajoute d’abord un mot de passe ou une clé d’accès : sans cela, tu ne pourrais plus te connecter.",

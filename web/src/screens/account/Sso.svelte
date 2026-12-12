@@ -10,7 +10,7 @@
   import { toast } from '../../lib/toast.svelte';
   import MethodRow from './MethodRow.svelte';
 
-  type Status = { name: string; linked: boolean; linkedAt: string | null; canUnlink: boolean };
+  type Status = { name: string; only: boolean; linked: boolean; linkedAt: string | null; canUnlink: boolean };
   let st = $state<Status | null>(null);
   let busy = $state(false);
   let err = $state('');
@@ -64,7 +64,7 @@
   {#snippet notes()}
     {#if st?.linked}
       <p class="hint">{t('sso.linkedOn', { date: formatDate(new Date(st.linkedAt ?? ''), { dateStyle: 'medium' }) })}</p>
-      {#if !st.canUnlink}<p class="hint">{t('sso.needPassword')}</p>{/if}
+      {#if !st.canUnlink}<p class="hint">{st.only ? t('sso.onlyWay') : t('sso.needPassword')}</p>{/if}
     {/if}
     <div aria-live="polite"><Alert message={err} /></div>
   {/snippet}

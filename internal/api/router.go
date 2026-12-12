@@ -62,6 +62,10 @@ type policy struct {
 	// (and never in hosted mode; ADR 0018): otherwise it answers 404 like an
 	// unknown path, before anything else is looked at.
 	sso bool
+	// localLogin marks a public route that signs in (or makes it possible to)
+	// without the single sign-on provider: while SSO-only is on it answers 403
+	// sso_only before anything else is looked at (ADR 0020).
+	localLogin bool
 	// formCSRF is the CSRF check of an HTML form post: the CSRF cookie (gunkly_csrf, __Host- prefixed on https at the root path)
 	// must equal the hidden "csrf" form field (a form cannot set the header
 	// the SPA uses), plus the cross-site request check. The handler reads the
@@ -103,6 +107,9 @@ func (p policy) oauthOnly() policy { p.oauth = true; return p }
 
 // ssoOnly makes the route exist only while single sign-on is configured.
 func (p policy) ssoOnly() policy { p.sso = true; return p }
+
+// closedBySSO closes the route while single sign-on is the only way to sign in.
+func (p policy) closedBySSO() policy { p.localLogin = true; return p }
 
 // webhooksOnly makes the route exist only while webhooks are enabled.
 func (p policy) webhooksOnly() policy { p.webhooks = true; return p }
@@ -217,6 +224,8 @@ func (p policy) validate(pattern string) error {
 		return fmt.Errorf("api: oauthOnly route %q must be public or an OAuth client route", pattern)
 	case p.sso && (p.auth != authPublic && p.auth != authSession || p.rate == ""):
 		return fmt.Errorf("api: ssoOnly route %q must be public or session and rate limited", pattern)
+	case p.localLogin && p.auth != authPublic:
+		return fmt.Errorf("api: closedBySSO route %q must be public", pattern)
 	case p.webhooks && p.auth != authHousehold:
 		return fmt.Errorf("api: webhooksOnly route %q must be household-scoped", pattern)
 	case p.formCSRF && (p.auth != authPublic || p.rate == "" || p.tokenAuth || safeMethod(strings.SplitN(pattern, " ", 2)[0])):
@@ -275,6 +284,12 @@ func (s *Server) enforce(p policy, h handlerFunc) http.Handler {
 		}
 		if p.rate != "" && !s.allow(w, p.rate+":ip:"+c.rip) {
 			return
+		}
+		if p.localLogin {
+			if err := s.localLoginClosed(r.Context()); err != nil {
+				s.fail(w, r, err)
+				return
+			}
 		}
 		switch {
 		case bearer:

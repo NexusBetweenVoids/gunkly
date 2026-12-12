@@ -28,6 +28,8 @@ Commands:
                               data directory) or to stdout with -
   admin reset-password <user> set a new random password (printed once), sign out everywhere
   admin reset-2fa <user>      remove the user's TOTP secret, email-code 2FA, passkeys and recovery codes
+  admin allow-password-login  let people sign in with a password or passkey again after single
+                              sign-on was made the only way in (for a lockout)
   rotate-key                  re-encrypt stored secrets with the current secret key
   version                     print the version
 `
@@ -83,9 +85,12 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 		return withApp(ctx, stderr, func(a *app) error { return a.backup(ctx, dst, stdout) })
 	case "admin":
+		if len(args) == 1 && args[0] == "allow-password-login" {
+			return withApp(ctx, stderr, func(a *app) error { return a.allowPasswordLogin(ctx, stdout) })
+		}
 		if len(args) != 2 {
 			fs.Usage()
-			return errors.New("usage: gunkly admin reset-password|reset-2fa <user>")
+			return errors.New("usage: gunkly admin reset-password|reset-2fa <user>, or gunkly admin allow-password-login")
 		}
 		return withApp(ctx, stderr, func(a *app) error { return a.adminCommand(ctx, args[0], args[1], stdout) })
 	case "rotate-key":

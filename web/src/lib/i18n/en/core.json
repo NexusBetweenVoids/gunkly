@@ -227,6 +227,8 @@
   "err.sso_denied": "Single sign-on was cancelled.",
   "err.sso_unavailable": "The single sign-on provider can't be reached right now.",
   "err.sso_no_account": "That single sign-on user isn't connected to a Gunkly account yet. Sign in once with your Gunkly password or passkey, and you can connect the two right after. No Gunkly account? Ask an administrator.",
+  "err.sso_no_account_only": "That single sign-on user isn't connected to a Gunkly account. Ask an administrator.",
+  "err.sso_only": "Only single sign-on can be used to sign in here.",
   "err.sso_offer_expired": "That took too long, so nothing was connected. You can still link single sign-on under Settings, Sign-in & security.",
   "err.sso_already_linked": "That single sign-on user (or this account) is already linked.",
   "err.sso_last_login": "Add a password or a passkey first: without one, you could no longer sign in.",

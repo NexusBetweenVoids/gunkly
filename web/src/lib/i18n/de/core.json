@@ -227,6 +227,8 @@
   "err.sso_denied": "Single Sign-on wurde abgebrochen.",
   "err.sso_unavailable": "Der Single-Sign-on-Anbieter ist gerade nicht erreichbar.",
   "err.sso_no_account": "Dieser Single-Sign-on-Benutzer ist noch nicht mit einem Gunkly-Konto verbunden. Melde dich einmal mit deinem Gunkly-Passwort oder Passkey an, dann kannst du beide direkt danach verbinden. Kein Gunkly-Konto? Frage die Administration.",
+  "err.sso_no_account_only": "Dieser Single-Sign-on-Benutzer ist nicht mit einem Gunkly-Konto verbunden. Frage die Administration.",
+  "err.sso_only": "Hier kannst du dich nur per Single Sign-on anmelden.",
   "err.sso_offer_expired": "Das hat zu lange gedauert, es wurde nichts verbunden. Du kannst Single Sign-on weiterhin unter Einstellungen, Anmeldung & Sicherheit verknüpfen.",
   "err.sso_already_linked": "Dieser Single-Sign-on-Benutzer (oder dieses Konto) ist bereits verknüpft.",
   "err.sso_last_login": "Lege zuerst ein Passwort oder einen Passkey fest: Sonst könntest du dich nicht mehr anmelden.",

@@ -5,6 +5,7 @@
   import Button from '../components/Button.svelte';
   import Field from '../components/Field.svelte';
   import LegalLinks from '../components/LegalLinks.svelte';
+  import SsoButton from '../components/SsoButton.svelte';
   import { api } from '../lib/api';
   import { failure } from '../lib/errors';
   import { t } from '../lib/i18n';
@@ -85,6 +86,10 @@
     <p>{lead}{t('invite.acceptBody', { name: app.user.displayName })}</p>
     <Alert message={message()} />
     <Button {busy} onclick={accept}>{t('invite.accept')}</Button>
+  {:else if app.instance.sso?.only}
+    <p class="muted">{lead}{t('invite.ssoBody')}</p>
+    <SsoButton sso={app.instance.sso} next={`/invite/${token}`} primary />
+    <LegalLinks agree />
   {:else}
     <p class="muted">{lead}{t('invite.registerBody')}</p>
     <form class="stack" onsubmit={register}>

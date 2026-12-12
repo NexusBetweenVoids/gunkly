@@ -63,6 +63,9 @@ type Config struct {
 	// OIDC configures single sign-on with an OpenID Connect provider (ADR
 	// 0018); the zero value (no Issuer) means off. Self-hosted only.
 	OIDC OIDC
+	// SSOOnlyOff is GUNKLY_SSO_ONLY=false: password and passkey sign-in stay
+	// open even when Administration made single sign-on the only way in.
+	SSOOnlyOff bool
 }
 
 // GeoIP is the location source of sign-in alerts (GUNKLY_GEOIP_*).
@@ -196,6 +199,12 @@ func Load(lookup func(string) string) (*Config, error) {
 	}
 
 	c.OIDC = loadOIDC(get, lookup, c, fail)
+	if get("SSO_ONLY") != "" {
+		if boolean("SSO_ONLY", false) {
+			fail("GUNKLY_SSO_ONLY: can only be false (a way back in after a lockout); switch it on in Administration, where it is tested first")
+		}
+		c.SSOOnlyOff = true
+	}
 
 	if v := get("METRICS_TOKEN"); v != "" {
 		if len(v) < MinMetricsTokenLen {

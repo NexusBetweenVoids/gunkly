@@ -31,6 +31,11 @@ const (
 	settingWebhooksEnabled    = "webhooks_enabled"
 	settingSSOCreateAccounts  = "sso_create_accounts"
 	settingSSOName            = "sso_name"
+	settingSSOOnlyIssuer      = "sso_only_issuer"
+	settingSSOAuto            = "sso_auto"
+	settingSSOButton          = "sso_button"  // JSON SSOButton
+	settingSSOLogo            = "sso_logo"    // base64 PNG; never read with the other settings
+	settingSSOLogoID          = "sso_logo_id" // changes with the logo, so browsers can cache it
 	settingInactiveEnabled    = "inactive_enabled"
 	settingInactiveWarnDays   = "inactive_warn_after_days"
 	settingInactiveDeleteDays = "inactive_delete_after_days"
@@ -78,6 +83,17 @@ type InstanceSettings struct {
 	// SSOName is the provider name on the sign-in button ("Sign in with ...");
 	// "" = GUNKLY_OIDC_NAME, else the generic label.
 	SSOName string
+	// SSOOnlyIssuer: single sign-on is the only way to sign in, as long as the
+	// configured provider has this issuer ("" = off). It is tied to the issuer
+	// because accounts are linked per issuer (ADR 0020).
+	SSOOnlyIssuer string
+	// SSOAuto sends signed-out visitors to the provider without showing the
+	// sign-in page first.
+	SSOAuto bool
+	// SSOButton is how the single sign-on button looks; SSOLogoID names the
+	// current logo ("" = none, see SSOLogo).
+	SSOButton SSOButton
+	SSOLogoID string
 	// Inactive-account lifecycle (PRD "Inactive accounts"; default off):
 	// warn after InactiveWarnAfterDays without activity, delete after
 	// InactiveDeleteAfterDays.
@@ -121,6 +137,9 @@ type SettingsUpdate struct {
 	WebhooksEnabled   *bool
 	SSOCreateAccounts *bool
 	SSOName           *string // "" clears it; at most MaxSSONameLen characters, no control characters
+	SSOOnlyIssuer     *string // "" switches SSO-only off
+	SSOAuto           *bool
+	SSOButton         *SSOButton
 	InactiveEnabled   *bool
 	// Inactive-account periods; the delete period must exceed the warn period
 	// by at least MinInactiveGapDays (checked against the stored value for
@@ -139,7 +158,7 @@ func (s *Store) InstanceSettings(ctx context.Context) (InstanceSettings, error) 
 		AuditRetentionDays: DefaultAuditRetentionDays, DeliveryRetentionDays: DefaultDeliveryRetentionDays,
 		InactiveWarnAfterDays: DefaultInactiveWarnDays, InactiveDeleteAfterDays: DefaultInactiveDeleteDays}
 	err := s.inTx(ctx, false, func(t *tx) error {
-		rows, err := t.query(ctx, "SELECT key, value FROM settings")
+		rows, err := t.query(ctx, "SELECT key, value FROM settings WHERE key <> ?", settingSSOLogo)
 		if err != nil {
 			return err
 		}
@@ -177,6 +196,14 @@ func (s *Store) InstanceSettings(ctx context.Context) (InstanceSettings, error) 
 				out.SSOCreateAccounts = v == "true"
 			case k == settingSSOName:
 				out.SSOName = v
+			case k == settingSSOOnlyIssuer:
+				out.SSOOnlyIssuer = v
+			case k == settingSSOAuto:
+				out.SSOAuto = v == "true"
+			case k == settingSSOButton:
+				_ = json.Unmarshal([]byte(v), &out.SSOButton) // unreadable = the default look
+			case k == settingSSOLogoID:
+				out.SSOLogoID = v
 			case k == settingInactiveEnabled:
 				out.InactiveEnabled = v == "true"
 			case k == settingInactiveWarnDays:
@@ -225,6 +252,9 @@ func ValidSSOName(n string) bool {
 
 func (s *Store) UpdateInstanceSettings(ctx context.Context, u SettingsUpdate) error {
 	if u.SSOName != nil && !ValidSSOName(*u.SSOName) {
+		return ErrInvalid
+	}
+	if u.SSOButton != nil && !u.SSOButton.valid() {
 		return ErrInvalid
 	}
 	if (u.MinPasswordLength != nil && *u.MinPasswordLength < 1) ||
@@ -320,6 +350,18 @@ func (s *Store) UpdateInstanceSettings(ctx context.Context, u SettingsUpdate) er
 		}
 		if err == nil && u.SSOName != nil {
 			err = set(settingSSOName, strings.TrimSpace(*u.SSOName))
+		}
+		if err == nil && u.SSOOnlyIssuer != nil {
+			err = set(settingSSOOnlyIssuer, *u.SSOOnlyIssuer)
+		}
+		if err == nil && u.SSOAuto != nil {
+			err = set(settingSSOAuto, strconv.FormatBool(*u.SSOAuto))
+		}
+		if err == nil && u.SSOButton != nil {
+			var b []byte
+			if b, err = json.Marshal(*u.SSOButton); err == nil {
+				err = set(settingSSOButton, string(b))
+			}
 		}
 		if err == nil && u.InactiveEnabled != nil {
 			err = set(settingInactiveEnabled, strconv.FormatBool(*u.InactiveEnabled))

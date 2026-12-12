@@ -51,6 +51,28 @@ func (a *app) backup(ctx context.Context, dst string, stdout io.Writer) error {
 	return err
 }
 
+// allowPasswordLogin is the way back in when single sign-on is the only way to
+// sign in and the provider is broken. It takes effect at once, also in a
+// running server.
+func (a *app) allowPasswordLogin(ctx context.Context, stdout io.Writer) error {
+	if err := a.requireCurrent(ctx); err != nil {
+		return err
+	}
+	srv := api.New(api.Options{Store: a.store, Limits: a.limits, Keyring: a.keyring, BaseURL: a.cfg.BaseURL, Env: a.cfg.Overrides,
+		SMTP: a.smtp(), SSO: a.ssoConfig(), HostedMode: a.cfg.HostedMode, Logger: a.log, Version: version})
+	changed, err := srv.AllowPasswordLogin(ctx)
+	if err != nil {
+		return err
+	}
+	msg := "Password and passkey sign-in are allowed again. No restart needed.\n" +
+		"If an administrator has no password: gunkly admin reset-password <user>\n"
+	if !changed {
+		msg = "Password and passkey sign-in were already allowed; nothing changed.\n"
+	}
+	_, err = fmt.Fprint(stdout, msg)
+	return err
+}
+
 // adminCommand implements `gunkly admin reset-password|reset-2fa <user>`.
 func (a *app) adminCommand(ctx context.Context, sub, login string, stdout io.Writer) error {
 	if err := a.requireCurrent(ctx); err != nil {
@@ -74,7 +96,12 @@ func (a *app) adminCommand(ctx context.Context, sub, login string, stdout io.Wri
 			return err
 		}
 		// Printed once to the operator's terminal; never logged.
-		_, err = fmt.Fprintf(stdout, "New password for %s: %s\nAll of their sessions were signed out.\n", u.Username, pw)
+		if _, err = fmt.Fprintf(stdout, "New password for %s: %s\nAll of their sessions were signed out.\n", u.Username, pw); err != nil {
+			return err
+		}
+		if st, serr := a.store.InstanceSettings(ctx); serr == nil && st.SSOOnlyIssuer != "" {
+			_, err = fmt.Fprintln(stdout, "Single sign-on is set as the only way to sign in. To use this password, first run: gunkly admin allow-password-login")
+		}
 		return err
 	case "reset-2fa":
 		if err := a.store.DisableTwoFactor(ctx, u.ID, ""); err != nil {

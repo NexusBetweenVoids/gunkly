@@ -78,6 +78,7 @@ paths:
                 passkey: {$ref: "#/components/schemas/PasskeyAnswer"}
                 sendEmailCode: {type: boolean, description: "Second step of an account with email codes and a passkey: send the emailed code now (it is not sent automatically while a passkey is offered)"}
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "200": {description: "Signed in, or twoFactorRequired with method totp, email or passkey (for email the code is sent by this call and emailSent is true; repeat it without a code to resend; when a passkey is offered too, the code is only sent with sendEmailCode)", content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
         "401": {description: invalid_credentials or invalid_code}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -114,6 +115,7 @@ paths:
       summary: Options for a passwordless sign-in with a passkey (discoverable credential)
       description: 404 unless the instance has an https (or localhost) `GUNKLY_BASE_URL`. User verification is required. Pass the result to `navigator.credentials.get`, then send the credential to `/session/passkey/login`.
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/PasskeyOptions"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -125,6 +127,7 @@ paths:
         required: true
         content: {application/json: {schema: {$ref: "#/components/schemas/PasskeyAnswer"}}}
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "200": {description: Signed in, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
         "401": {description: "The passkey was not accepted (unknown, wrong, expired challenge or a signature counter that did not increase)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -138,6 +141,7 @@ paths:
         required: true
         content: {application/json: {schema: {type: object, required: [login, password], properties: {login: {type: string}, password: {type: string}}}}}
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/PasskeyOptions"}}}}
         "401": {$ref: "#/components/responses/Unauthenticated"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -226,27 +230,37 @@ paths:
     get:
       tags: [session]
       summary: Where the provider sends the browser back (redirect URI)
-      description: "Checks state, redeems the code, verifies the ID token and then signs in, links the identity or confirms a step-up, depending on how the flow started. It always answers 303 to the app: on success to the page the flow was for, otherwise to `/signin?sso=<code>` or `/account/security?sso=<code>` with `failed`, `denied`, `unavailable`, `no_account` (an unknown identity while account creation is off) or `already_linked`. A sign-in counts as fully authenticated: the provider handles multi-factor."
+      description: "Checks state, redeems the code, verifies the ID token and then signs in, links the identity or confirms a step-up, depending on how the flow started. It always answers 303 to the app: on success to the page the flow was for, otherwise to `/signin?sso=<code>` or `/account/security?sso=<code>` with `failed`, `denied`, `unavailable`, `no_account` (an unknown identity while account creation is off; `no_account_only` when single sign-on is also the only way to sign in) or `already_linked`. A sign-in counts as fully authenticated: the provider handles multi-factor."
       responses:
         "303": {description: Back to the app}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
+  /sso/logo:
+    get:
+      tags: [session]
+      summary: The logo on the single sign-on button
+      description: Public, like the sign-in page. The address in `GET /instance` (`sso.logo`) changes with the logo, so it may be cached for good. 404 without a logo or while single sign-on is off.
+      parameters:
+        - {name: v, in: query, schema: {type: string}, description: Cache key only}
+      responses:
+        "200": {description: The logo, content: {image/png: {schema: {type: string, format: binary}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
   /account/sso:
     get:
       tags: [account]
       summary: Whether the account is linked to the single sign-on provider (session only)
       responses:
-        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {name: {type: string}, linked: {type: boolean}, linkedAt: {type: string, format: date-time, nullable: true}, canUnlink: {type: boolean, description: "The account has a password or a passkey to sign in with instead"}}}}}}
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {name: {type: string}, linked: {type: boolean}, linkedAt: {type: string, format: date-time, nullable: true}, only: {type: boolean, description: "Single sign-on is the only way to sign in here, so it cannot be unlinked"}, canUnlink: {type: boolean, description: "The account has a password or a passkey to sign in with instead"}}}}}}
         "404": {$ref: "#/components/responses/NotFound"}
     delete:
       tags: [account]
       summary: Unlink the single sign-on identity (session only; needs step-up)
-      description: Refused (`409 sso_last_login`) when the account has neither a password nor a passkey. Signs out the other sessions and revokes API tokens.
+      description: Refused when the account has neither a password nor a passkey (`409 sso_last_login`), or while single sign-on is the only way to sign in (`409 sso_only_unlink`). Signs out the other sessions and revokes API tokens.
       responses:
         "204": {description: Unlinked}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: sso_last_login, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "409": {description: sso_last_login or sso_only_unlink, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
   /account/sso/link:
     post:
       tags: [account]
@@ -443,6 +457,7 @@ paths:
       summary: Email a password reset link (valid 1 hour). Always answers 202, whether or not the account exists
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [login], properties: {login: {type: string, description: Username or email}}}}}}
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "202": {description: Accepted}
         "400": {$ref: "#/components/responses/Invalid"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -453,6 +468,7 @@ paths:
       summary: Set a new password with a reset token (single use). Signs the account out everywhere and revokes API tokens and OAuth grants; second factors and passkeys stay, and the account's address gets an email that lists the passkeys by date
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token, password], properties: {token: {type: string}, password: {type: string}}}}}}
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "204": {description: Password changed; the account has no passkeys}
         "200": {description: Password changed; the account still has passkeys, content: {application/json: {schema: {type: object, required: [passkeys], properties: {passkeys: {type: integer, minimum: 1, description: "Passkeys still registered; they sign in without a password, so the screen tells the owner to check them"}}}}}}
         "400": {description: invalid_token or a password error, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
@@ -463,12 +479,13 @@ paths:
       tags: [setup]
       summary: What this instance offers (public)
       responses:
-        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {minPasswordLength: {type: integer, description: "Shortest password the admin allows (new accounts, resets and changes)"}, openSignup: {type: boolean}, emailEnabled: {type: boolean}, hostedMode: {type: boolean}, requirePow: {type: boolean, description: "Sign-up needs a proof of work"}, baseUrl: {type: string, description: "Configured public address (GUNKLY_BASE_URL), empty when not set"}, mcpEnabled: {type: boolean, description: "The MCP endpoint /mcp is served"}, sso: {type: object, properties: {name: {type: string, description: "Button label from GUNKLY_OIDC_NAME; may be empty"}}, description: "Present only while single sign-on is configured (self-hosted)"}, passkeysAvailable: {type: boolean, description: "GUNKLY_BASE_URL is https (or localhost), so passkeys can be registered and used"}, oauthEnabled: {type: boolean, description: "Present (true) only while OAuth sign-in for MCP clients is on; absent otherwise"}, webhooksEnabled: {type: boolean, description: "Present (true) only while outgoing webhooks are on; absent otherwise"}, signinAlerts: {type: boolean, description: "Present (true) only while the instance can tell where a sign-in came from (a trusted-proxy country header or GeoIP database), so unusual sign-in emails are possible; absent otherwise"}, aiEnabled: {type: boolean, description: "Present (true) only while AI chore suggestions are configured and on; absent otherwise"}, privacyUrl: {type: string, description: "Hosted service only (GUNKLY_PRIVACY_URL): link to its privacy policy; absent otherwise"}, termsUrl: {type: string, description: "Hosted service only (GUNKLY_TERMS_URL): link to its terms of use; absent otherwise"}}}}}}
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {minPasswordLength: {type: integer, description: "Shortest password the admin allows (new accounts, resets and changes)"}, openSignup: {type: boolean}, emailEnabled: {type: boolean}, hostedMode: {type: boolean}, requirePow: {type: boolean, description: "Sign-up needs a proof of work"}, baseUrl: {type: string, description: "Configured public address (GUNKLY_BASE_URL), empty when not set"}, mcpEnabled: {type: boolean, description: "The MCP endpoint /mcp is served"}, sso: {type: object, properties: {name: {type: string, description: "Provider name (admin setting or GUNKLY_OIDC_NAME); may be empty"}, only: {type: boolean, description: "Present (true) only while single sign-on is the only way to sign in: the other public sign-in routes answer 403 sso_only"}, auto: {type: boolean, description: "Present (true) only while signed-out visitors are sent to the provider without showing the sign-in page"}, button: {$ref: "#/components/schemas/SsoButton"}, logo: {type: string, description: "Path of the button's logo under /api/v1; absent without one"}}, description: "Present only while single sign-on is configured (self-hosted)"}, passkeysAvailable: {type: boolean, description: "GUNKLY_BASE_URL is https (or localhost), so passkeys can be registered and used"}, oauthEnabled: {type: boolean, description: "Present (true) only while OAuth sign-in for MCP clients is on; absent otherwise"}, webhooksEnabled: {type: boolean, description: "Present (true) only while outgoing webhooks are on; absent otherwise"}, signinAlerts: {type: boolean, description: "Present (true) only while the instance can tell where a sign-in came from (a trusted-proxy country header or GeoIP database), so unusual sign-in emails are possible; absent otherwise"}, aiEnabled: {type: boolean, description: "Present (true) only while AI chore suggestions are configured and on; absent otherwise"}, privacyUrl: {type: string, description: "Hosted service only (GUNKLY_PRIVACY_URL): link to its privacy policy; absent otherwise"}, termsUrl: {type: string, description: "Hosted service only (GUNKLY_TERMS_URL): link to its terms of use; absent otherwise"}}}}}}
   /signup/challenge:
     get:
       tags: [setup]
       summary: A proof-of-work challenge for sign-up (ALTCHA-compatible, SHA-256; valid 10 minutes, single use)
       responses:
+        "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/PoWChallenge"}}}}
         "404": {description: Sign-up is closed or needs no proof of work, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -491,7 +508,7 @@ paths:
         "201": {description: Account created and signed in (self-hosted), content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
         "202": {description: Hosted mode - check your email. Same answer for a new and an already registered address, content: {application/json: {schema: {type: object, properties: {accepted: {type: boolean}}}}}}
         "400": {description: "Invalid input, pow_invalid (bad, expired or reused solution; the solution is spent as soon as it is checked) or registration_failed (username or, self-hosted, email taken)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "403": {description: registration_disabled}
+        "403": {description: "registration_disabled, or sso_only while single sign-on is the only way to sign in"}
         "429": {$ref: "#/components/responses/RateLimited"}
   /token:
     get:
@@ -834,7 +851,7 @@ paths:
       responses:
         "201": {description: Registered and signed in, content: {application/json: {schema: {$ref: "#/components/schemas/Session"}}}}
         "400": {$ref: "#/components/responses/Invalid"}
-        "403": {description: registration_disabled}
+        "403": {description: "registration_disabled, or sso_only while single sign-on is the only way to sign in"}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
   /households/{hh}/areas:
@@ -1675,6 +1692,34 @@ paths:
         "200": {description: Result, content: {application/json: {schema: {type: object, properties: {ok: {type: boolean}, authOrigin: {type: string}}}}}}
         "403": {$ref: "#/components/responses/Forbidden"}
         "409": {description: "Single sign-on is off (sso_disabled)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/sso/unlinked:
+    get:
+      tags: [admin]
+      summary: Accounts not linked to the single sign-on provider (admin)
+      description: Who could no longer sign in if single sign-on were the only way. `users` holds the first 50, admins first. 409 sso_disabled while it is off.
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {type: object, properties: {count: {type: integer}, users: {type: array, items: {type: object, properties: {username: {type: string}, displayName: {type: string}, isAdmin: {type: boolean}}}}}}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {description: "Single sign-on is off (sso_disabled)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /admin/sso/logo:
+    post:
+      tags: [admin]
+      summary: Set the logo on the single sign-on button (admin; needs step-up)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [png], properties: {png: {type: string, format: byte, description: "A PNG, base64; at most 64 KB and 512 pixels a side"}}}
+      responses:
+        "200": {description: Saved, content: {application/json: {schema: {type: object, properties: {logo: {type: string}}}}}}
+        "400": {description: "Not a PNG, or too large (logo_invalid)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
+    delete:
+      tags: [admin]
+      summary: Remove the logo on the single sign-on button (admin; needs step-up)
+      responses:
+        "200": {description: Removed, content: {application/json: {schema: {type: object, properties: {logo: {type: string, description: Empty}}}}}}
+        "403": {$ref: "#/components/responses/Forbidden"}
   /admin/ai/test:
     post:
       tags: [admin]
@@ -1723,6 +1768,9 @@ paths:
                 webhooksEnabled: {type: boolean, description: "Let household owners add outgoing webhooks (ADR 0017); default false. While off every webhook route answers 404 and nothing is sent; queued deliveries are dropped."}
                 ssoCreateAccounts: {type: boolean, description: "A first sign-in by an unknown single sign-on user creates an account (ADR 0018); default false, when the sign-in ends on a 'no account linked' page"}
                 ssoName: {type: string, maxLength: 50, description: "Provider name on the single sign-on button (\"Sign in with ...\"); empty = GUNKLY_OIDC_NAME, else the generic label"}
+                ssoOnly: {type: boolean, description: "Single sign-on is the only way to sign in (ADR 0020). Turning it on answers 409 sso_disabled, sso_not_linked (the calling admin is not linked), sso_not_proven (they did not come back from the provider in the last 10 minutes) or set_by_environment (GUNKLY_SSO_ONLY=false)"}
+                ssoAuto: {type: boolean, description: "Send signed-out visitors to the provider without showing the sign-in page"}
+                ssoButton: {$ref: "#/components/schemas/SsoButton"}
                 inactiveEnabled: {type: boolean, description: "Warn and then delete inactive accounts (default off)"}
                 inactiveWarnAfterDays: {type: integer, minimum: 30, maximum: 3650, description: "Warn after this many days without activity (default 365)"}
                 inactiveDeleteAfterDays: {type: integer, minimum: 60, maximum: 3650, description: "Delete after this many days without activity (default 548); at least 30 days after inactiveWarnAfterDays"}
@@ -2162,11 +2210,28 @@ components:
         ssoCreateAccounts: {type: boolean, description: "Unknown single sign-on users get an account on first sign-in (ADR 0018); default false"}
         ssoName: {type: string, description: "Provider name on the single sign-on button set by an admin; empty = not set"}
         ssoNameDefault: {type: string, description: "GUNKLY_OIDC_NAME (read-only); used when ssoName is empty"}
+        ssoOnly: {type: boolean, description: "Single sign-on is the only way to sign in (ADR 0020)"}
+        ssoOnlyOverride: {type: boolean, readOnly: true, description: "GUNKLY_SSO_ONLY=false is set: the other ways in stay open even if ssoOnly is true"}
+        ssoAuto: {type: boolean}
+        ssoButton: {$ref: "#/components/schemas/SsoButton"}
+        ssoLogo: {type: string, readOnly: true, description: "Path of the logo under /api/v1; empty = none"}
         ssoConfigured: {type: boolean, description: "GUNKLY_OIDC_* is set (self-hosted only)"}
         oauthPossible: {type: boolean, description: "GUNKLY_BASE_URL is https (or loopback http), so oauthEnabled may be turned on"}
         inactiveEnabled: {type: boolean}
         inactiveWarnAfterDays: {type: integer}
         inactiveDeleteAfterDays: {type: integer}
+    SsoButton:
+      type: object
+      description: How the single sign-on button looks. An empty value keeps the default; colours are lower-case #rrggbb, and the dark ones fall back to the light ones.
+      properties:
+        label: {type: string, maxLength: 60, description: "The whole text, in every language"}
+        background: {type: string}
+        text: {type: string}
+        border: {type: string}
+        darkBackground: {type: string}
+        darkText: {type: string}
+        darkBorder: {type: string}
+        first: {type: boolean, description: Above the password form}
     OwnerChoice:
       type: object
       properties:
@@ -2210,7 +2275,7 @@ components:
           items:
             type: object
             properties:
-              event: {type: string, enum: [invite_limit_reached, admin_granted, security_alerts_off, signup_changed, pow_off, egress_guard_off, signin_attack_account, signin_attack_ip, signup_wave, email_failing, notification_limit_reached, channels_burst, token_rate_limited, token_burst]}
+              event: {type: string, enum: [invite_limit_reached, admin_granted, security_alerts_off, signup_changed, pow_off, egress_guard_off, sso_only_changed, sso_only_off_cli, signin_attack_account, signin_attack_ip, signup_wave, email_failing, notification_limit_reached, channels_burst, token_rate_limited, token_burst]}
               householdId: {type: string}
               username: {type: string, description: "The account that caused it; empty if deleted"}
               byYou: {type: boolean, description: "The account that caused it is the admin asking"}

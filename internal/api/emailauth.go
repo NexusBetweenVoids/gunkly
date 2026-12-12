@@ -92,10 +92,10 @@ const verifySignInWindow = 24 * time.Hour
 // email change, never confirmed before, created within the window) and this
 // browser has no session. Then confirming may also sign in, once: opening the
 // link proves the mailbox, which a password reset relies on too. Never for an
-// account that already has a second factor: the mailbox alone must not get
+// account that already has a second factor (or while single sign-on is the only way in): the mailbox alone must not get
 // past it, so that account confirms and then signs in normally.
 func (s *Server) canSignInByVerify(w http.ResponseWriter, r *http.Request, u store.User, newEmail string) bool {
-	if newEmail != "" || u.EmailVerified || u.HasSecondFactor() || s.now().Sub(u.CreatedAt) > verifySignInWindow {
+	if s.localLoginClosed(r.Context()) != nil || newEmail != "" || u.EmailVerified || u.HasSecondFactor() || s.now().Sub(u.CreatedAt) > verifySignInWindow {
 		return false
 	}
 	_, _, signedIn := s.authenticate(w, r)

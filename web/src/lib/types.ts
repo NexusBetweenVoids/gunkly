@@ -29,7 +29,21 @@ export type SessionView = {
   user?: Me;
   ssoOffer?: { account: string }; // single sign-on was tried first and is not linked: ask (SsoOffer)
 };
-export type Instance = { minPasswordLength?: number; openSignup: boolean; emailEnabled: boolean; hostedMode: boolean; requirePow: boolean; baseUrl?: string; passkeysAvailable?: boolean; sso?: { name: string }; mcpEnabled?: boolean; oauthEnabled?: boolean; webhooksEnabled?: boolean; signinAlerts?: boolean; aiEnabled?: boolean; privacyUrl?: string; termsUrl?: string };
+/** How the administrator styled the single sign-on button; '' = the default. Colours are #rrggbb. */
+export type SsoButtonLook = {
+  label: string;
+  background: string;
+  text: string;
+  border: string;
+  darkBackground: string;
+  darkText: string;
+  darkBorder: string;
+  first: boolean; // above the password form
+};
+/** only: no other way to sign in. auto: go to the provider without showing the sign-in page. logo: path under /api/v1. */
+export type InstanceSso = { name: string; only?: boolean; auto?: boolean; button: SsoButtonLook; logo?: string };
+
+export type Instance = { minPasswordLength?: number; openSignup: boolean; emailEnabled: boolean; hostedMode: boolean; requirePow: boolean; baseUrl?: string; passkeysAvailable?: boolean; sso?: InstanceSso; mcpEnabled?: boolean; oauthEnabled?: boolean; webhooksEnabled?: boolean; signinAlerts?: boolean; aiEnabled?: boolean; privacyUrl?: string; termsUrl?: string };
 export type Household = {
   id: string;
   name: string;

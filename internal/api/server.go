@@ -68,6 +68,9 @@ type Options struct {
 	// SSO configures OpenID Connect single sign-on (ADR 0018). Nil, or hosted
 	// mode: off, and its routes answer 404.
 	SSO *sso.Config
+	// SSOOnlyOff (GUNKLY_SSO_ONLY=false) keeps password and passkey sign-in
+	// open whatever Administration says: a way back in after a lockout.
+	SSOOnlyOff bool
 	// PoWMaxNumber is the sign-up proof-of-work difficulty; 0 means the default.
 	PoWMaxNumber int
 	Logger       *slog.Logger
@@ -114,6 +117,7 @@ type Server struct {
 	spread        signinSpread
 	log           *slog.Logger
 	ready         func(context.Context) error
+	ssoOnlyOff    bool // see Options.SSOOnlyOff
 	static        fs.FS
 	now           func() time.Time
 	rl            *rateLimiter
@@ -176,7 +180,7 @@ func New(o Options) *Server {
 	if s.env == nil {
 		s.env = map[string]string{}
 	}
-	s.hosted, s.sender = o.HostedMode, o.Sender
+	s.hosted, s.sender, s.ssoOnlyOff = o.HostedMode, o.Sender, o.SSOOnlyOff
 	if o.HostedMode {
 		s.privacyURL, s.termsURL = o.PrivacyURL, o.TermsURL
 	}

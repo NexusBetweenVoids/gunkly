@@ -6,6 +6,7 @@
   import Button from '../components/Button.svelte';
   import Field from '../components/Field.svelte';
   import Lazy from '../components/Lazy.svelte';
+  import SsoButton from '../components/SsoButton.svelte';
   import SecondFactor from '../components/SecondFactor.svelte';
   import { api } from '../lib/api';
   import { safeNext } from '../lib/safenext';
@@ -32,6 +33,8 @@
   // Passkey first: the email code is only sent when the user asks for it.
   const choosing = $derived(needSecond && passkeyOffered && method === 'email' && !emailSent && !recovery);
   const passkeyReady = $derived(!!app.instance.passkeysAvailable && typeof window !== 'undefined' && !!window.PublicKeyCredential);
+  const sso = $derived(app.instance.sso);
+  const ssoFirst = $derived(!!sso?.button.first && !needSecond);
   let busy = $state(false);
   let err = $state({ code: '', message: '' });
 
@@ -117,6 +120,18 @@
   <p class="logo-hero"><Logo size={72} /></p>
   <h1>{t('signIn.title')}{#if app.instance.hostedMode}
     <span class="badge beta" data-testid="beta-badge">{t('hosted.beta')}</span>{/if}</h1>
+  {#if sso?.only}
+  <div class="stack">
+    <Alert message={ssoMessage} />
+    <SsoButton {sso} {next} primary />
+  </div>
+  {:else}
+  {#if sso && ssoFirst}
+    <div class="stack-sm first">
+      <SsoButton {sso} {next} primary />
+      <p class="or">{t('signIn.or')}</p>
+    </div>
+  {/if}
   <form class="stack" onsubmit={submit}>
     {#if choosing}
       <p class="muted">{t('signIn.passkeyPrompt')}</p>
@@ -180,17 +195,13 @@
       >
     {/if}
   </form>
-  {#if !needSecond && (passkeyReady || app.instance.sso)}
+  {#if !needSecond && (passkeyReady || (sso && !ssoFirst))}
     <div class="stack-sm alternatives">
       <p class="or">{t('signIn.or')}</p>
       {#if passkeyReady}
         <Button variant="quiet" {busy} onclick={() => withPasskey(false)}>{t('signIn.passkey')}</Button>
       {/if}
-      {#if app.instance.sso}
-        <a class="btn btn-quiet" href={href(`/api/v1/auth/oidc/start?next=${encodeURIComponent(next)}`)}
-          >{app.instance.sso.name ? t('signIn.ssoNamed', { name: app.instance.sso.name }) : t('signIn.sso')}</a
-        >
-      {/if}
+      {#if sso && !ssoFirst}<SsoButton {sso} {next} />{/if}
     </div>
   {/if}
   {#if !needSecond}
@@ -201,6 +212,7 @@
         <a class="btn btn-outline" href={href('/signup')}>{t('signIn.createAccount')}</a>
       </div>
     {/if}
+  {/if}
   {/if}
   <LegalLinks />
 </section>
@@ -226,6 +238,9 @@
     background: transparent;
     color: var(--accent);
     box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .first {
+    margin-block-end: var(--space);
   }
   .alternatives {
     margin-block: var(--space);

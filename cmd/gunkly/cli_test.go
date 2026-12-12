@@ -18,8 +18,10 @@ import (
 	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/auth"
+	"github.com/NexusBetweenVoids/gunkly/internal/config"
 	"github.com/NexusBetweenVoids/gunkly/internal/db"
 	"github.com/NexusBetweenVoids/gunkly/internal/db/dbtest"
+	"github.com/NexusBetweenVoids/gunkly/internal/limits"
 	"github.com/NexusBetweenVoids/gunkly/internal/mail"
 	"github.com/NexusBetweenVoids/gunkly/internal/notify"
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
@@ -437,5 +439,47 @@ func TestMigrateSnapshotsExistingSQLite(t *testing.T) {
 	snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "pre-migrate-*.db"))
 	if len(snaps) != 1 {
 		t.Fatalf("snapshots: %v", snaps)
+	}
+}
+
+// TestAllowPasswordLogin: the way back in after SSO-only locked everyone out.
+func TestAllowPasswordLogin(t *testing.T) {
+	ctx := context.Background()
+	a := testApp(t)
+	kr, err := auth.NewKeyring(1, map[uint32]string{1: strings.Repeat("k", auth.MinSecretLen)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.keyring, a.cfg, a.limits = kr, &config.Config{BaseURL: "http://localhost:4865"}, limits.New(a.store)
+	mkUser(t, a, "ann")
+	run := func() string {
+		t.Helper()
+		var out bytes.Buffer
+		if err := a.allowPasswordLogin(ctx, &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.String()
+	}
+	if got := run(); !strings.Contains(got, "nothing changed") {
+		t.Fatalf("off already: %q", got)
+	}
+	issuer := "https://idp.example"
+	if err := a.store.UpdateInstanceSettings(ctx, store.SettingsUpdate{SSOOnlyIssuer: &issuer}); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := a.adminCommand(ctx, "reset-password", "ann", &out); err != nil || !strings.Contains(out.String(), "allow-password-login") {
+		t.Fatalf("reset-password must point to the command: %v %q", err, out.String())
+	}
+	if got := run(); !strings.Contains(got, "allowed again") {
+		t.Fatalf("switching off: %q", got)
+	}
+	st, err := a.store.InstanceSettings(ctx)
+	if err != nil || st.SSOOnlyIssuer != "" {
+		t.Fatalf("still on: %+v %v", st, err)
+	}
+	evs, err := a.store.RecentSecurityEvents(ctx, time.Now().Add(-time.Hour))
+	if err != nil || len(evs) != 1 || evs[0].Event != store.AuditSSOOnlyCLI {
+		t.Fatalf("alert: %+v %v", evs, err)
 	}
 }

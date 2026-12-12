@@ -67,6 +67,8 @@ const (
 	AuditSignupChanged       = "signup_changed"             // open sign-up switched; meta state on/off (security alert)
 	AuditPoWOff              = "pow_off"                    // proof of work for sign-up switched off (security alert)
 	AuditEgressGuardOff      = "egress_guard_off"           // the outbound-connection guard switched off (security alert)
+	AuditSSOOnlyChanged      = "sso_only_changed"           // single sign-on became (or stopped being) the only way to sign in; meta state on/off (security alert)
+	AuditSSOOnlyCLI          = "sso_only_off_cli"           // the same switched off with the command line (security alert)
 	AuditInactiveWarn        = "inactive_warn"              // system, meta user = account
 	AuditSigninAttackAccount = "signin_attack_account"      // many failed sign-ins against one account (security alert)
 	AuditSigninAttackIP      = "signin_attack_ip"           // one address failed against many accounts (security alert)
@@ -145,6 +147,7 @@ func (s *Store) ListAuditForUser(ctx context.Context, userID string, limit int) 
 // Administration page and, with security alerts on, emailed to the admins.
 // Add a new alert's event here.
 var AlertEvents = []string{AuditInviteLimit, AuditAdminGranted, AuditSecurityAlertsOff, AuditSignupChanged, AuditPoWOff, AuditEgressGuardOff,
+	AuditSSOOnlyChanged, AuditSSOOnlyCLI,
 	AuditSigninAttackAccount, AuditSigninAttackIP, AuditSignupWave, AuditEmailFailing,
 	AuditNotifyLimit, AuditChannelsBurst, AuditTokenRateLimited, AuditTokenBurst}
 

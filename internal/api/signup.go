@@ -42,7 +42,11 @@ func (s *Server) getInstance(w http.ResponseWriter, r *http.Request, _ *call) er
 		"baseUrl": s.baseURL, "mcpEnabled": s.mcpEnabled(r.Context()), "passkeysAvailable": s.passkeyRP() != nil,
 	}
 	if sp != nil {
-		out["sso"] = map[string]string{"name": s.ssoName(r.Context())} // absent while off
+		v := s.instanceSSO(r.Context(), st)
+		out["sso"] = v // absent while off
+		if v.Only {
+			out["openSignup"], out["requirePow"] = false, false
+		}
 	}
 	if s.oauthEnabled(r.Context()) {
 		out["oauthEnabled"] = true // absent while off: nothing about OAuth is advertised
