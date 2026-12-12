@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-12
+
 ### Added
 
 - Yearly chores can be pinned too: "On" offers a date (October 1) or a weekday (the first Monday of October), like Monthly. Chores that repeat every 12, 24, ... months on a date or weekday open as Yearly.
