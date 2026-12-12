@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-12
+
 ### Added
 
 - Administration, Users: sort the list by last activity, newest or oldest first (oldest first shows accounts nobody uses any more). The default stays by username.
