@@ -13,7 +13,7 @@
   import { addDays, fmt, householdToday, initials, parseYmd, ymd } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { t, type Key } from '../lib/i18n';
-  import { nameOf, UNIT } from '../lib/names';
+  import { everyText, inYears, nameOf, UNIT, type Interval, type Unit } from '../lib/names';
   import { DEFAULT_MINUTE, derive, hm, PRESET_REMINDERS, toMinute } from '../lib/reminders';
   import { navigate } from '../lib/router.svelte';
   import { DAYS, describe, fromRRule, newRule, nthKey, representable, toRRule, type Rule } from '../lib/rrule';
@@ -23,12 +23,6 @@
 
   let { id }: { id?: string } = $props();
 
-  type Unit = 'day' | 'week' | 'month';
-  // The wording of the common intervals ("Every week", "Every 3 months").
-  const PRESET: Record<string, Key> = {
-    '1day': 'repeat.daily', '1week': 'repeat.weekly', '2week': 'repeat.2weeks', '1month': 'repeat.monthly',
-    '3month': 'repeat.3months', '6month': 'repeat.6months', '12month': 'repeat.yearly',
-  };
   const hh = app.hhId;
   const LAST_KEY = `gunkly.lastAssignees.${hh}`;
   const base = `/households/${hh}`;
@@ -48,7 +42,8 @@
   let firstDue = $state(householdToday());
   let repeat = $state<'none' | 'interval' | 'rule'>('interval');
   let n = $state(1);
-  let unit = $state<Unit>('week');
+  let unit = $state<Unit>('week'); // 'year' exists only here: saved as months
+  const maxN = $derived(unit === 'year' ? 83 : 1000); // the server takes up to 1000 months
   let rule = $state(newRule());
   // A stored rule the builder cannot show exactly (set through the API, e.g. with BYSETPOS): kept as it is
   // unless the user picks another repeat or replaces it.
@@ -104,7 +99,7 @@
     anchor = v === 'rule' ? 'from_scheduled' : 'from_completion';
   }
 
-  // The "How often" buttons: Once, or an interval of 1 day/week/month (the stepper changes the number).
+  // The "How often" buttons: Once, or an interval of 1 day/week/month/year (the stepper changes the number).
   function chooseFreq(f: 'none' | Unit): void {
     if (f === 'none') return setRepeat('none');
     setRepeat('interval');
@@ -149,6 +144,12 @@
     alignFirstDue();
   }
 
+  // 12, 24, ... months open as 1, 2, ... years.
+  function setEvery(i: Interval): void {
+    const v = inYears(i);
+    [n, unit] = [v.every, v.unit];
+  }
+
   function applyChore(c: Chore): void {
     name = c.name;
     areaId = c.areaId ?? '';
@@ -160,7 +161,7 @@
     link = c.link;
     reminder = c.reminderPreset;
     anchor = c.schedule.anchor ?? 'from_completion';
-    if (c.schedule.interval) [n, unit] = [c.schedule.interval.every, c.schedule.interval.unit];
+    if (c.schedule.interval) setEvery(c.schedule.interval);
     if (c.schedule.type === 'rrule') {
       rule = fromRRule(c.schedule.rrule ?? '');
       rawRule = representable(c.schedule.rrule ?? '') ? '' : (c.schedule.rrule ?? '');
@@ -228,7 +229,7 @@
       [areaId, newArea] = hit ? [hit.id, ''] : ['__new', an];
     }
     setRepeat('interval');
-    [n, unit] = [tp.interval.every, tp.interval.unit];
+    setEvery(tp.interval);
     sheet = '';
   }
 
@@ -253,7 +254,7 @@
         kind: recurring ? 'recurring' : 'oneoff',
         schedule: repeat === 'rule' || pinned
           ? { type: 'rrule', rrule: repeat === 'rule' && rawRule ? rawRule : toRRule(pinned ?? rule), anchor, firstDue }
-          : { type: 'interval', interval: { every: n, unit }, anchor, firstDue },
+          : { type: 'interval', interval: unit === 'year' ? { every: n * 12, unit: 'month' } : { every: n, unit }, anchor, firstDue },
         reminderPreset: custom ? (id ? null : '') : reminder,
         ...(sendTime ? { reminderTime: remTime } : {}),
       };
@@ -307,8 +308,10 @@
   const toggle = (uid: string) => (assignees = assignees.includes(uid) ? assignees.filter((x) => x !== uid) : [...assignees, uid]);
 
   // Row summaries and the "Next:" preview.
-  const day = (s: string) => fmt(s, { weekday: 'short', day: 'numeric', month: 'short' });
+  // With the year when it is (nearly) a year away, or "every 2 years" would show the same date twice.
+  const day = (s: string) => fmt(s, { weekday: 'short', day: 'numeric', month: 'short', ...(s > addDays(today, 330) ? { year: 'numeric' } : {}) });
   function addPeriod(s: string, every: number, u: Unit): string {
+    if (u === 'year') return addPeriod(s, every * 12, 'month');
     if (u !== 'month') return addDays(s, every * (u === 'week' ? 7 : 1));
     const d = parseYmd(s);
     const m = d.getUTCMonth() + every;
@@ -320,7 +323,7 @@
     repeat === 'none' ? t('repeat.none')
       : repeat === 'rule' ? (rawRule ? t('rule.customRaw', { rule: rawRule }) : describe(rule))
         : pinned ? describe(pinned)
-        : PRESET[`${n}${unit}`] ? t(PRESET[`${n}${unit}`]) : t('repeat.every', { count: n, unit: t(UNIT[unit], { count: n }) }),
+        : everyText({ every: n, unit }),
   );
   const repeatSub = $derived(
     !firstDue ? '' : repeat === 'none' ? t('chore.dueOn', { date: day(firstDue) })
@@ -492,8 +495,8 @@
 
   <fieldset class="plain-fieldset stack-sm">
     <legend class="label">{t('chore.howOften')}</legend>
-    <div class="seg four">
-      {#each [['none', 'chore.once'], ['day', 'chore.daily'], ['week', 'chore.weekly'], ['month', 'chore.monthly']] as [f, k] (f)}
+    <div class="seg freq">
+      {#each [['none', 'chore.once'], ['day', 'chore.daily'], ['week', 'chore.weekly'], ['month', 'chore.monthly'], ['year', 'chore.yearly']] as [f, k] (f)}
         <label>
           <input type="radio" class="visually-hidden" name="freq" checked={f === 'none' ? repeat === 'none' : repeat === 'interval' && unit === f} onchange={() => chooseFreq(f as 'none' | Unit)} />
           <span>{t(k as Key)}</span>
@@ -504,8 +507,8 @@
       <div class="stepper">
         <label for="every-n">{t('chore.every')}</label>
         <button type="button" class="btn btn-quiet" aria-label={t('chore.fewer')} disabled={n <= 1} onclick={() => (n = Math.max(1, n - 1))}>&minus;</button>
-        <input id="every-n" type="number" min="1" max="1000" inputmode="numeric" bind:value={() => String(n), (v) => (n = Math.min(1000, Math.max(1, Math.round(Number(v)) || 1)))} />
-        <button type="button" class="btn btn-quiet" aria-label={t('chore.oneMore')} disabled={n >= 1000} onclick={() => (n = Math.min(1000, n + 1))}>+</button>
+        <input id="every-n" type="number" min="1" max={maxN} inputmode="numeric" bind:value={() => String(n), (v) => (n = Math.min(maxN, Math.max(1, Math.round(Number(v)) || 1)))} />
+        <button type="button" class="btn btn-quiet" aria-label={t('chore.oneMore')} disabled={n >= maxN} onclick={() => (n = Math.min(maxN, n + 1))}>+</button>
         <span>{t(UNIT[unit], { count: n })}</span>
       </div>
       {#if unit === 'week'}
@@ -815,6 +818,21 @@
   .seg > * {
     flex: 1;
   }
+  /* Five words that are long in some languages: on a phone they take two rows. */
+  .freq {
+    flex-wrap: wrap;
+  }
+  .freq > * {
+    flex: 1 0 auto;
+  }
+  .freq span {
+    padding-inline: 10px;
+  }
+  @media (max-width: 480px) {
+    .freq > * {
+      flex-basis: 30%; /* three and two, not four and one */
+    }
+  }
   .seg button,
   .seg span {
     display: flex;
@@ -852,8 +870,20 @@
   .stepper label {
     font-weight: 600;
   }
+  /* On a narrow phone the number gives way, not the words. */
+  .stepper > label,
+  .stepper > span {
+    flex: none;
+    white-space: nowrap;
+  }
+  .stepper .btn {
+    flex: none;
+    padding-inline: 12px;
+  }
   .stepper input {
-    inline-size: 5rem;
+    flex: 0 1 5rem;
+    min-inline-size: 2.5rem;
+    padding-inline: 4px;
     text-align: center;
     font-weight: 700;
   }

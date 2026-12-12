@@ -141,6 +141,11 @@
     "many": "mois",
     "other": "mois"
   },
+  "unit.year": {
+    "one": "an",
+    "many": "ans",
+    "other": "ans"
+  },
   "chore.add": "Ajouter une tâche",
   "chore.deleteTitle": "Supprimer {name} ?",
   "rule.nth.1": "premier",

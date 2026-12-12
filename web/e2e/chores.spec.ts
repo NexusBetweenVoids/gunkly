@@ -1,4 +1,4 @@
-import { expect, test, uniq, ymd } from './helpers';
+import { axe, expect, test, uniq, ymd } from './helpers';
 
 test('areas are off for a new household and can be switched on and off without losing data', async ({ world }) => {
   const u = await world.newUser();
@@ -466,6 +466,47 @@ test('"On" pins a weekly or monthly chore to weekdays or the first Saturday, and
   await expect(sheet.getByLabel(/^A weekday/)).toBeChecked();
   await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('3');
   await expect(sheet.getByLabel('Weekday', { exact: true })).toHaveValue('SA');
+});
+
+test('repeat yearly: every 2 years is saved as 24 months and shown as years again', async ({ world }) => {
+  const u = await world.newUser();
+  const { page } = await u.open();
+  const h = await world.household(u);
+  const sheet = page.getByRole('dialog', { name: 'Repeat' });
+  const repeatRow = page.getByRole('button', { name: /^Repeat:/ });
+  const interval = async (name: string) =>
+    (await u.api.get<{ name: string; schedule: { interval?: unknown } }[]>(`/households/${h.id}/chores`)).find((c) => c.name === name)?.schedule.interval;
+
+  const boiler = uniq('Boiler service ');
+  await page.goto('/chores/new');
+  await page.getByLabel('Name').fill(boiler);
+  await repeatRow.click();
+  await sheet.getByText('Yearly', { exact: true }).click();
+  await sheet.getByRole('button', { name: 'One more' }).click();
+  await expect(sheet.getByText('years', { exact: true })).toBeVisible();
+  // The preview names the year, or it would show the same date twice.
+  await expect(sheet.getByText(new RegExp(String(Number(ymd(0).slice(0, 4)) + 2)))).toBeVisible();
+  await axe(page, 'repeat sheet, yearly');
+  await sheet.getByLabel('Every', { exact: true }).fill('900'); // more than the server's 1000 months
+  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('83');
+  await sheet.getByLabel('Every', { exact: true }).fill('2');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(repeatRow).toContainText('Every 2 years');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: boiler })).toBeVisible();
+  await expect(page.getByText('Every 2 years')).toBeVisible();
+  expect(await interval(boiler)).toEqual({ every: 24, unit: 'month' });
+
+  // A chore stored as months (an app, the API, or made before there was Yearly) opens as years; saving keeps it.
+  const old = await world.chore(u, h, { name: uniq('Chimney '), schedule: { type: 'interval', interval: { every: 36, unit: 'month' }, anchor: 'from_completion', firstDue: ymd(3) } });
+  await page.goto(`/chores/${old.id}/edit`);
+  await repeatRow.click();
+  await expect(sheet.getByRole('radio', { name: 'Yearly' })).toBeChecked();
+  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('3');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Every 3 years')).toBeVisible();
+  expect(await interval(old.name)).toEqual({ every: 36, unit: 'month' });
 });
 
 test('a calendar rule the editor cannot show (BYSETPOS) is shown as it is and kept when saving', async ({ world }) => {

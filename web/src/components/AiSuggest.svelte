@@ -4,7 +4,7 @@
   import { api, ApiError } from '../lib/api';
   import { failure } from '../lib/errors';
   import { t, type Key } from '../lib/i18n';
-  import { UNIT } from '../lib/names';
+  import { everyText } from '../lib/names';
   import { describeRRule } from '../lib/rrule';
   import { toast } from '../lib/toast.svelte';
   import type { Area, Member } from '../lib/types';
@@ -70,17 +70,10 @@
     for (const s of list ?? []) if (!s.added) await add(s);
   }
 
-  // The editor's own wording for the common intervals ("Every week", "Every 3 months").
-  const PRESET: Record<string, Key> = {
-    '1day': 'repeat.daily', '1week': 'repeat.weekly', '2week': 'repeat.2weeks', '1month': 'repeat.monthly',
-    '3month': 'repeat.3months', '6month': 'repeat.6months', '12month': 'repeat.yearly',
-  };
   function when(s: Suggestion): string {
     if (s.kind === 'oneoff') return t('repeat.none');
     if (s.schedule.type === 'rrule') return describeRRule(s.schedule.rrule ?? '');
-    const { every, unit } = s.schedule.interval!;
-    const p = PRESET[`${every}${unit}`];
-    return p ? t(p) : t('repeat.every', { count: every, unit: t(UNIT[unit], { count: every }) });
+    return everyText(s.schedule.interval!);
   }
   const who = (s: Suggestion): string => s.assignees.map((u) => members.find((m) => m.userId === u)?.displayName ?? '').filter(Boolean).join(', ');
   const where = (s: Suggestion): string => areas.find((a) => a.id === s.areaId)?.name ?? '';

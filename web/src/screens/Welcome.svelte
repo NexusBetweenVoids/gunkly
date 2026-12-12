@@ -16,7 +16,7 @@
   import { addDays, householdToday } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { t, type Key } from '../lib/i18n';
-  import { nameOf, UNIT } from '../lib/names';
+  import { everyText, nameOf } from '../lib/names';
   import { navigate } from '../lib/router.svelte';
   import { app, currentHousehold, refreshHouseholds, selectHousehold } from '../lib/session.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -128,16 +128,7 @@
     }
   }
   const toggle = (key: string) => (picked = picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]);
-  // The editor's wording for the common intervals ("Every week", "Every year").
-  const PRESET: Record<string, Key> = {
-    '1day': 'repeat.daily', '1week': 'repeat.weekly', '2week': 'repeat.2weeks', '1month': 'repeat.monthly',
-    '3month': 'repeat.3months', '6month': 'repeat.6months', '12month': 'repeat.yearly',
-  };
-  const every = (tp: Template) => {
-    const { every: n, unit } = tp.interval;
-    const p = PRESET[`${n}${unit}`];
-    return p ? t(p) : t('repeat.every', { count: n, unit: t(UNIT[unit], { count: n }) });
-  };
+  const every = (tp: Template) => everyText(tp.interval);
 
   async function addChores(): Promise<void> {
     if (!hh) return;

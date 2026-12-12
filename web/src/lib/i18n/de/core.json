@@ -136,6 +136,10 @@
     "one": "Monat",
     "other": "Monate"
   },
+  "unit.year": {
+    "one": "Jahr",
+    "other": "Jahre"
+  },
   "chore.add": "Aufgabe hinzufügen",
   "chore.deleteTitle": "{name} löschen?",
   "rule.nth.1": "ersten",

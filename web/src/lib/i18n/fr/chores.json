@@ -56,6 +56,7 @@
   "chore.daily": "Chaque jour",
   "chore.weekly": "Chaque semaine",
   "chore.monthly": "Chaque mois",
+  "chore.yearly": "Chaque année",
   "chore.every": "Tous les",
   "chore.fewer": "Un de moins",
   "chore.oneMore": "Un de plus",

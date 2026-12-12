@@ -307,10 +307,15 @@ func repeatText(c store.Chore) string {
 		return "once"
 	case c.ScheduleType == store.ScheduleRRule:
 		return "RRULE:" + c.RRule
-	case c.IntervalN == 1:
-		return "every " + c.IntervalUnit
 	}
-	return fmt.Sprintf("every %d %ss", c.IntervalN, c.IntervalUnit)
+	n, unit := c.IntervalN, c.IntervalUnit
+	if unit == "month" && n%12 == 0 { // parseRepeat stores years as months
+		n, unit = n/12, "year"
+	}
+	if n == 1 {
+		return "every " + unit
+	}
+	return fmt.Sprintf("every %d %ss", n, unit)
 }
 
 func (m mcpCall) view(vc viewCtx, h hhCall, c store.Chore, notes bool) mcpChore {

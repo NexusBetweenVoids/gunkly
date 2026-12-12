@@ -136,6 +136,10 @@
     "one": "maand",
     "other": "maanden"
   },
+  "unit.year": {
+    "one": "jaar",
+    "other": "jaar"
+  },
   "chore.add": "Taak toevoegen",
   "chore.deleteTitle": "{name} verwijderen?",
   "rule.nth.1": "eerste",

@@ -618,6 +618,24 @@ func TestParseRepeat(t *testing.T) {
 	}
 }
 
+// What assistants read back says years, and parses to the same interval.
+func TestRepeatTextRoundTrip(t *testing.T) {
+	for want, c := range map[string]store.Chore{
+		"every week": {IntervalN: 1, IntervalUnit: "week"}, "every 3 months": {IntervalN: 3, IntervalUnit: "month"},
+		"every year": {IntervalN: 12, IntervalUnit: "month"}, "every 2 years": {IntervalN: 24, IntervalUnit: "month"},
+		"every 18 months": {IntervalN: 18, IntervalUnit: "month"}, "every 12 weeks": {IntervalN: 12, IntervalUnit: "week"},
+	} {
+		c.Kind, c.ScheduleType = store.KindRecurring, store.ScheduleInterval
+		got := repeatText(c)
+		if got != want {
+			t.Errorf("%d %s: %q, want %q", c.IntervalN, c.IntervalUnit, got, want)
+		}
+		if _, sc, err := parseRepeat(got); err != nil || sc.Interval.Every != c.IntervalN || sc.Interval.Unit != c.IntervalUnit {
+			t.Errorf("%q parses to %+v, %v", got, sc.Interval, err)
+		}
+	}
+}
+
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
 // A JSON-RPC batch would take many tool calls for one rate-limit charge, so it

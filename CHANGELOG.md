@@ -6,6 +6,7 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ### Added
 
+- Chores can repeat yearly: "How often" has a Yearly button, so a boiler service every 2 years is Yearly, 2. Chores that repeat every 12, 24, ... months now read "Every year", "Every 2 years" everywhere, for AI assistants too. The API still stores months.
 - Single sign-on: when someone tries it before their account is linked and then signs in with their password or a passkey, Gunkly asks whether to sign in that way from now on and links the two on a yes, without a trip to Settings. It names the provider account and never links without asking. API: `ssoOffer` in the `POST /api/v1/session` answer, `POST` and `DELETE /api/v1/account/sso/offer`.
 - The logo as SVG (`docs/assets/logo/`), and a fuller Pocket ID guide in `docs/sso.md`.
 
