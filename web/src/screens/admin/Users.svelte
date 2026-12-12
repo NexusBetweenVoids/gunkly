@@ -19,12 +19,20 @@
   const PAGE = 10;
   let query = $state('');
   let page = $state(1);
+  // The server lists users by username; the admin can sort by last activity instead
+  // (oldest first finds accounts nobody uses any more).
+  type Sort = 'name' | 'recent' | 'idle';
+  let sort = $state<Sort>('name');
+  const activeAt = (u: U): number => new Date(u.lastActiveAt).getTime();
+  const sorted = $derived(
+    sort === 'name' ? users : [...users].sort((a, b) => (sort === 'recent' ? activeAt(b) - activeAt(a) : activeAt(a) - activeAt(b))),
+  );
   // Case- and accent-insensitive, so "garcia" finds García.
   const fold = (v: string): string => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   const matches = $derived.by(() => {
     const q = fold(query.trim());
-    if (!q) return users;
-    return users.filter((u) => [u.displayName, u.username, u.email ?? ''].some((v) => fold(v).includes(q)));
+    if (!q) return sorted;
+    return sorted.filter((u) => [u.displayName, u.username, u.email ?? ''].some((v) => fold(v).includes(q)));
   });
   const pages = $derived(Math.max(1, Math.ceil(matches.length / PAGE)));
   const current = $derived(Math.min(page, pages)); // stays in range after a delete or a narrower search
@@ -129,9 +137,19 @@
 <section class="card" aria-labelledby="ad-users">
   <h2 id="ad-users" class="phone-repeat">{t('admin.users')}</h2>
   <Alert message={err} />
-  <div class="field search">
-    <label for="user-search">{t('admin.searchUsers')}</label>
-    <input id="user-search" type="search" bind:value={query} oninput={() => (page = 1)} autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="user-count" />
+  <div class="row filters">
+    <div class="field search">
+      <label for="user-search">{t('admin.searchUsers')}</label>
+      <input id="user-search" type="search" bind:value={query} oninput={() => (page = 1)} autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="user-count" />
+    </div>
+    <div class="field sort">
+      <label for="user-sort">{t('admin.sortUsers')}</label>
+      <select id="user-sort" bind:value={sort} onchange={() => (page = 1)}>
+        <option value="name">{t('admin.sortName')}</option>
+        <option value="recent">{t('admin.sortRecent')}</option>
+        <option value="idle">{t('admin.sortIdle')}</option>
+      </select>
+    </div>
   </div>
   <p class="muted meta" id="user-count" aria-live="polite">
     {#if matches.length}{t('admin.usersShown', { from: (current - 1) * PAGE + 1, to: (current - 1) * PAGE + shown.length, total: matches.length })}{:else if query.trim()}{t('admin.noMatch')}{/if}
@@ -263,8 +281,18 @@
     flex-wrap: nowrap;
     justify-content: flex-end;
   }
+  .filters {
+    gap: 12px;
+    align-items: start;
+  }
+  /* Side by side when there is room, one under the other on a phone. */
   .search {
+    flex: 1 1 14rem;
     max-inline-size: 28rem;
+  }
+  .sort {
+    flex: 1 1 14rem;
+    max-inline-size: 20rem;
   }
   .users {
     inline-size: 100%;
