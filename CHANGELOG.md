@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Administration, Users: sort the list by last activity, newest or oldest first (oldest first shows accounts nobody uses any more). The default stays by username.
+
 ### Removed
 
 - The old addresses `/account/…` and `/households/{id}/…`, which have pointed to Settings since it became one screen. Bookmarks to them now show "Page not found"; use `/settings/…` instead.

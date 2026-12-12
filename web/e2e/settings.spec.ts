@@ -123,7 +123,10 @@ async function adminFlow(world: World): Promise<void> {
   await users.getByLabel('Username', { exact: true }).fill(username);
   await users.getByLabel('Initial password').fill(PASSWORD);
   await users.getByRole('button', { name: 'Create user' }).click();
-  await maybeStepUp(page, admin.password, users.getByText(username));
+  await maybeStepUp(page, admin.password, page.getByText('User created.'));
+  // The list shows 10 users a page, so find the new one by searching (other tests add users too).
+  await users.getByLabel('Search users').fill(username);
+  await expect(users.getByText(username)).toBeVisible();
   await world.signIn(username, PASSWORD);
 
   // Settings only send the notification kinds when the admin changed them.
