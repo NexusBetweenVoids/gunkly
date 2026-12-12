@@ -199,8 +199,8 @@ func TestSSOAccountLabel(t *testing.T) {
 		"sam":                          {Username: " sam ", Email: "s@example.com", Subject: "1"},
 		"s@example.com":                {Email: "s@example.com", Name: "Sam", Subject: "1"},
 		"Sam":                          {Name: "Sam", Subject: "1"},
-		"1":                            {Username: "‮\n", Subject: "1"},
-		"annbob":                       {Username: "ann‮\x00bob"},
+		"1":                            {Username: "\u202e\n", Subject: "1"},
+		"annbob":                       {Username: "ann\u202e\x00bob"},
 		strings.Repeat("x", 100) + "…": {Username: strings.Repeat("x", 300)},
 	} {
 		if got := ssoAccount(id); got != want {
