@@ -16,14 +16,17 @@
   <a href="docs/ai-assistants.md"><img alt="MCP server built in" src="https://img.shields.io/badge/MCP-built--in-7ba99d"></a>
   <a href="https://github.com/NexusBetweenVoids/gunkly-homeassistant"><img alt="Home Assistant integration" src="https://img.shields.io/badge/Home%20Assistant-integration-345461?logo=homeassistant&logoColor=white"></a>
   <img alt="Installable PWA with Web Push" src="https://img.shields.io/badge/PWA-Web%20Push-345461?logo=pwa&logoColor=white">
-  <img alt="Maintained with AI" src="https://img.shields.io/badge/maintained%20with-AI-7ba99d">
   <img alt="No telemetry" src="https://img.shields.io/badge/telemetry-none-7ba99d">
 </p>
 
-A self-hostable, **AI-friendly** chore tracker for recurring household chores and home maintenance (gutters, washing-machine filter, descaling the kettle). Flexible schedules, optional reminders on your own messaging services, and a calm interface on phone and desktop. One Go binary, one container, SQLite or Postgres. No telemetry.
+Gunkly does one thing, and tries to do it as well as it can: helping your household keep up with the jobs that keep coming back. The gutters, the washing-machine filter, the kettle that needs descaling. It knows what is due, whose turn it is and when to remind you, so you don't have to.
 
-- **Works with AI assistants:** a built-in [MCP server](docs/ai-assistants.md) lets AI assistants that support MCP — such as Claude, Gemini CLI, Cursor and VS Code — list, complete, snooze and plan your chores — limited to the households and actions you allow, revocable at any time.
-- **Works with your smart home:** a [Home Assistant integration](https://github.com/NexusBetweenVoids/gunkly-homeassistant) adds to-do lists, sensors and a calendar; a scoped REST API covers the rest.
+It runs on your own server: one container, SQLite or Postgres, no telemetry.
+
+- **Schedules that fit real chores:** every few days, weeks, months or years, or on fixed days such as the first Monday of October. Count from when a job was last done, or keep a fixed rhythm. Snooze, skip or pause when life happens.
+- **Made for sharing:** invite the people you live with, let chores take turns, and see at a glance what is overdue, due today and coming up.
+- **Reminders where you already are:** web push, email or your own messaging apps, with quiet hours for the household and for each person.
+- **Fits in with the rest, if you want it to:** a [Home Assistant integration](https://github.com/NexusBetweenVoids/gunkly-homeassistant), calendar feeds, a REST API, and a built-in [MCP server](docs/ai-assistants.md) so AI assistants can list and complete chores. All optional, limited to what you allow and revocable at any time.
 - **Built in the open:** most of the code, tests and docs are written by AI coding agents working from a public plan and strict rules ([AGENTS.md](AGENTS.md)), with a human maintainer deciding scope and reviewing. Every change has to pass the same automated gates — tests on SQLite and Postgres, linting, security scanning (CodeQL, govulncheck, ZAP), accessibility checks and independent AI security reviews. If you find something an AI or a human missed, please [report it](SECURITY.md).
 
 **Status: beta.** Gunkly is ready for everyday use, but still pre-1.0; please [report issues](https://github.com/NexusBetweenVoids/gunkly/issues). Back up before upgrading; to control when you upgrade, pin a version tag (for example `:0.16`) instead of `latest`.
