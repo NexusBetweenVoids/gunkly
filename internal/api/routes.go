@@ -52,6 +52,9 @@ func (s *Server) registerRoutes() {
 	s.handle("GET /api/v1/auth/oidc/callback", sso, s.ssoCallback)
 	s.handle("GET /api/v1/account/sso", session.noToken().withRate(rateSSO).ssoOnly(), s.getSSO)
 	s.handle("POST /api/v1/account/sso/link", session.noToken().withStepUp().withRate(rateSSO).ssoOnly(), s.linkSSO)
+	// No step-up: the offer only exists for the session that just signed in in full (sso_offer.go).
+	s.handle("POST /api/v1/account/sso/offer", session.noToken().withRate(rateSSO).ssoOnly(), s.acceptSSOOffer)
+	s.handle("DELETE /api/v1/account/sso/offer", session.noToken().withRate(rateSSO).ssoOnly(), s.declineSSOOffer)
 	s.handle("DELETE /api/v1/account/sso", session.noToken().withStepUp().withRate(rateSSO).ssoOnly(), s.unlinkSSO)
 	s.handle("POST /api/v1/session/step-up/sso", session.noToken().withRate(rateSSO).ssoOnly(), s.stepUpSSO)
 

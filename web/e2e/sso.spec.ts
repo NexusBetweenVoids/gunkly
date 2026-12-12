@@ -65,7 +65,7 @@ test('single sign-on: an unknown user gets a friendly message, or an account whe
   await page.goto('/signin');
   await page.getByRole('link', { name: 'Sign in with Test IdP' }).click();
   await expect(page).toHaveURL(/\/signin\?sso=no_account/);
-  await expect(page.getByRole('alert')).toContainText('No Gunkly account is linked');
+  await expect(page.getByRole('alert')).toContainText('connected to a Gunkly account yet');
   await axe(page, 'no account linked');
 
   // The administrator allows new single sign-on users to get an account.
@@ -85,4 +85,52 @@ test('single sign-on: an unknown user gets a friendly message, or an account whe
   } finally {
     await world.admin.call('PATCH', '/admin/settings', { ssoCreateAccounts: false });
   }
+});
+
+test('single sign-on: after a first try without a linked account, signing in offers to connect the two', async ({ world }) => {
+  const u = await world.newUser();
+  const sub = uniq('sub-');
+  const ctx = await world.newContext();
+  const page = await ctx.newPage();
+  const viaProvider = async (): Promise<void> => {
+    await asProviderUser({ sub, preferred_username: 'sam.at.idp' });
+    await page.goto('/signin');
+    await page.getByRole('link', { name: 'Sign in with Test IdP' }).click();
+  };
+  const withPassword = async (): Promise<void> => {
+    await expect(page.getByRole('alert')).toContainText('Sign in once with your Gunkly password');
+    await page.getByLabel('Email or username').fill(u.username);
+    await page.getByLabel('Password', { exact: true }).fill(u.password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  };
+  const question = page.getByRole('heading', { name: 'Sign in with Test IdP from now on?' });
+
+  // "Not now": signed in, nothing linked.
+  await viaProvider();
+  await withPassword();
+  await expect(question).toBeFocused();
+  await expect(page.getByText('sam.at.idp')).toBeVisible(); // whose provider account it is
+  await axe(page, 'offer to connect single sign-on');
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(question).toHaveCount(0);
+  await page.goto('/settings/security');
+  const section = page.getByRole('region', { name: 'Single sign-on' });
+  await expect(section.getByText('Not linked', { exact: true })).toBeVisible();
+
+  // Asked again after the next try; "Yes" links, without typing the password a second time.
+  await signOut(page);
+  await viaProvider();
+  await withPassword();
+  await page.getByRole('button', { name: 'Yes, connect them' }).click();
+  await expect(page.getByText('Connected. Next time, sign in with Test IdP.')).toBeVisible();
+  await expect(question).toHaveCount(0);
+  await page.goto('/settings/security');
+  await expect(section.getByText(/Linked since/)).toBeVisible();
+
+  // From then on the button signs in at once.
+  await signOut(page);
+  await viaProvider();
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toHaveCount(0);
+  await page.goto('/settings/profile');
+  await expect(page.getByLabel('Display name')).toHaveValue(u.displayName);
 });

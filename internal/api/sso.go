@@ -234,6 +234,7 @@ func (s *Server) ssoLogin(w http.ResponseWriter, r *http.Request, c *call, st ss
 			return serr
 		}
 		if !set.SSOCreateAccounts {
+			s.rememberSSO(w, id)
 			s.redirect(w, r, landing(st, false, "no_account"))
 			return nil
 		}

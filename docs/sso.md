@@ -1,6 +1,6 @@
 # Single sign-on (OpenID Connect)
 
-Gunkly can sign people in through an identity provider you already run: Authelia, Authentik, Keycloak, Kanidm, Zitadel, Pocket ID, Google and anything else that speaks OpenID Connect. It is **for self-hosted instances only**: in hosted mode the feature does not exist (its routes answer 404 and the settings are refused at start-up).
+Gunkly can sign people in through an identity provider you already run: [Pocket ID](#pocket-id), [Authelia](#authelia), [Authentik](#authentik), [Keycloak](#keycloak), Kanidm, Zitadel, Google and anything else that speaks OpenID Connect. It is **for self-hosted instances only**: in hosted mode the feature does not exist (its routes answer 404 and the settings are refused at start-up).
 
 Password sign-in stays available next to it. There is deliberately no "SSO only" switch.
 
@@ -11,7 +11,7 @@ Password sign-in stays available next to it. There is deliberately no "SSO only"
 - **Sign in** with a button on the sign-in page ("Sign in with Authelia"). The name is set under Administration, Sign-up & sign-in, "Name on the single sign-on button"; if that is empty, `GUNKLY_OIDC_NAME`; if both are empty the button says "Sign in with SSO". The button appears only when SSO is configured.
 - **Link and unlink** under Settings, Sign-in & security, **Single sign-on**. Linking and unlinking ask you to confirm it is you first. You can unlink only while you still have a password or a passkey to sign in with.
 - **Who is who:** a user is identified by the pair **(issuer, `sub`)**, never by email or username. Gunkly never links an account because an email address matches, so nobody can take over an account by registering its address at the provider.
-- **First sign-in by someone with no linked account:** by default they see "No Gunkly account is linked..." and can sign in with their password and link it. An administrator can switch on **Create accounts for new single sign-on users** (Administration, Sign-up & sign-in; off by default). Then the first sign-in creates an account: the username comes from `preferred_username` (cleaned up to letters, digits, dot, dash and underscore, and made unique with `-2`, `-3`, ...), the display name from `name`, and the email address is kept **only** when the provider says `email_verified` is true and email is enabled on this instance. Such an account has no password; it can set one under Account (it confirms its identity through the provider first). It does not need one to approve an app on the OAuth consent page of the assistant integration: the page offers **Confirm with {provider}**, which asks the provider to authenticate you again and brings you back to the same request (with a passkey registered, **Confirm with a passkey** works too).
+- **First sign-in by someone with no linked account:** by default they see that the single sign-on user isn't connected to a Gunkly account yet. They sign in once with their Gunkly password or passkey, and Gunkly then asks **Sign in with {provider} from now on?**, naming the provider account. **Yes, connect them** links it on the spot (and signs out their other devices); **Not now** changes nothing, and Gunkly asks again after the next such attempt. It never links without asking: on a shared computer the provider account can be someone else's. The question is only valid for 10 minutes, in the browser where single sign-on was tried. An administrator can switch on **Create accounts for new single sign-on users** (Administration, Sign-up & sign-in; off by default). Then the first sign-in creates an account: the username comes from `preferred_username` (cleaned up to letters, digits, dot, dash and underscore, and made unique with `-2`, `-3`, ...), the display name from `name`, and the email address is kept **only** when the provider says `email_verified` is true and email is enabled on this instance. Such an account has no password; it can set one under Account (it confirms its identity through the provider first). It does not need one to approve an app on the OAuth consent page of the assistant integration: the page offers **Confirm with {provider}**, which asks the provider to authenticate you again and brings you back to the same request (with a passkey registered, **Confirm with a passkey** works too).
 - **Two-factor:** a sign-in through SSO counts as fully authenticated. Whatever multi-factor the provider asks for is the second factor; Gunkly does not ask for another one (an authenticator app or passkey on the Gunkly account is not asked for after SSO). Choose your provider's policy accordingly (for example Authelia's `two_factor` policy). Sensitive actions in Gunkly (changing the password, creating an access token, deleting the account, ...) still ask the user to confirm: with the password and second factor, a passkey, or, for linked users, the provider again (it is asked to authenticate the user anew with `prompt=login` and `max_age=0`; a provider that ignores both is only as strong as its own session).
 
 ## Configuration
@@ -111,7 +111,11 @@ GUNKLY_OIDC_NAME=Keycloak
 
 ### Pocket ID
 
-In Pocket ID's admin area create an **OIDC client**: callback URL `https://gunkly.example.com/api/v1/auth/oidc/callback`, then copy the client ID and secret.
+Gunkly works with [Pocket ID](https://pocket-id.org), so a household can sign in with passkeys only.
+
+1. In Pocket ID's admin area, add an **OIDC client** named Gunkly with the callback URL `https://gunkly.example.com/api/v1/auth/oidc/callback`. Choose a client with a secret, not a public client; PKCE may be on (Gunkly always uses it).
+2. Under **Allowed groups**, choose who may sign in. In current versions a new client starts with no allowed groups, and then Pocket ID refuses everyone.
+3. Copy the client ID and secret into Gunkly: Administration, Sign-up & sign-in, **Single sign-on (SSO)**, with your Pocket ID address as the provider address (issuer). Or use the environment:
 
 ```
 GUNKLY_OIDC_ISSUER=https://id.example.com
@@ -119,6 +123,13 @@ GUNKLY_OIDC_CLIENT_ID=<client id>
 GUNKLY_OIDC_CLIENT_SECRET=<client secret>
 GUNKLY_OIDC_NAME=Pocket ID
 ```
+
+**Logo.** To show Gunkly's logo in Pocket ID, open the client, select its logo and paste these addresses under *Search icons or paste an image URL* (or upload the files):
+
+- Light logo: `https://raw.githubusercontent.com/NexusBetweenVoids/gunkly/main/docs/assets/logo/gunkly.svg`
+- Dark logo: `https://raw.githubusercontent.com/NexusBetweenVoids/gunkly/main/docs/assets/logo/gunkly-on-dark.svg`
+
+**Names.** Pocket ID puts the username, name and email address in the ID token, so accounts that Gunkly creates get the right names without extra settings.
 
 ### Others
 
@@ -132,6 +143,6 @@ The sign-in page shows a short message and the server log has the reason (never 
 
 - *The provider can't be reached:* check `GUNKLY_OIDC_ISSUER` can be opened from the Gunkly container (the discovery URL must answer with JSON).
 - *Didn't work, no further detail:* the issuer in the discovery document differs from `GUNKLY_OIDC_ISSUER` (check the trailing slash), the redirect URI at the provider differs from the one above, the client secret is wrong, or the provider signs ID tokens with an algorithm Gunkly does not accept (HS256).
-- *No account is linked:* link it first, or ask an administrator to allow creating accounts.
+- *Not connected to a Gunkly account yet:* sign in once with your Gunkly password or passkey and answer **Yes, connect them**, or ask an administrator to allow creating accounts.
 
 Design details: [ADR 0018](adr/0018-passkeys-and-sso.md); configuring it in the app: [ADR 0019](adr/0019-configuration-in-the-app.md).

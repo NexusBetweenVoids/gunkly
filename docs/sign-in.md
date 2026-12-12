@@ -40,6 +40,6 @@ A passkey is a key pair kept by your phone, laptop, password manager or security
 
 ## Single sign-on
 
-Self-hosted instances can also offer sign-in through an OpenID Connect identity provider. It is set up by the administrator ([docs/sso.md](sso.md)); users link it under Settings, Sign-in & security. A single sign-on counts as fully authenticated, so the provider's own multi-factor is the second factor and Gunkly does not ask for another.
+Self-hosted instances can also offer sign-in through an OpenID Connect identity provider. It is set up by the administrator ([docs/sso.md](sso.md)); users link it under Settings, Sign-in & security, or right after their first try: sign in once with the Gunkly password or a passkey, and Gunkly asks whether to connect the two. A single sign-on counts as fully authenticated, so the provider's own multi-factor is the second factor and Gunkly does not ask for another.
 
 Design details: [ADR 0018](adr/0018-passkeys-and-sso.md).

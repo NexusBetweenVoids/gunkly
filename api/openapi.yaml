@@ -258,6 +258,26 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {description: sso_already_linked, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "502": {description: The provider could not be reached, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+  /account/sso/offer:
+    post:
+      tags: [account]
+      summary: Link the single sign-on user offered at sign-in (session only)
+      description: >-
+        When a single sign-on attempt finds no linked account and the same browser then signs in with a password or passkey,
+        the session answer carries `ssoOffer`. This accepts it: the identity is linked and the other sessions are signed out.
+        Works once, only for the session that got the offer and for 10 minutes; no step-up, because that session has just signed in.
+        409 `sso_offer_expired` (no valid offer for this session) or `sso_already_linked`.
+      responses:
+        "204": {description: Linked}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {description: sso_offer_expired or sso_already_linked, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    delete:
+      tags: [account]
+      summary: Decline the single sign-on user offered at sign-in (session only)
+      responses:
+        "204": {description: Forgotten}
+        "404": {$ref: "#/components/responses/NotFound"}
   /sessions:
     get:
       tags: [session]
@@ -1898,6 +1918,11 @@ components:
         emailSent: {type: boolean, description: "With method email: the code was emailed by this call. Absent while a passkey is offered first; ask with sendEmailCode"}
         user: {$ref: "#/components/schemas/Me"}
         csrf: {type: string}
+        ssoOffer:
+          type: object
+          description: "Only after a password or passkey sign-in that followed a single sign-on attempt without a linked account: the provider user that POST /account/sso/offer would link. Ask the person first"
+          properties:
+            account: {type: string, description: "Who the provider said it is (username, else email address, name or user ID). Untrusted text"}
     Me:
       type: object
       properties:

@@ -263,7 +263,7 @@ func (s *Server) passkeyLogin(w http.ResponseWriter, r *http.Request, c *call) e
 	if err := s.afterAssertion(ctx, c, u, keys, cred); err != nil {
 		return err
 	}
-	if err := s.startSession(w, r, c, u, http.StatusOK); err != nil {
+	if err := s.signIn(w, r, c, u); err != nil {
 		return err
 	}
 	s.recordSignin(ctx, r, c, u, map[string]string{"via": "passkey"})

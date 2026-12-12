@@ -558,6 +558,7 @@ func TestSSOOffInHostedModeAndWhenNotConfigured(t *testing.T) {
 	paths := []struct{ method, path string }{
 		{"GET", "/api/v1/auth/oidc/start"}, {"GET", "/api/v1/auth/oidc/callback"}, {"GET", "/api/v1/account/sso"},
 		{"POST", "/api/v1/account/sso/link"}, {"DELETE", "/api/v1/account/sso"}, {"POST", "/api/v1/session/step-up/sso"},
+		{"POST", "/api/v1/account/sso/offer"}, {"DELETE", "/api/v1/account/sso/offer"},
 	}
 	check := func(name string, e *env) {
 		e.user("ann", false)

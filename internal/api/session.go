@@ -159,6 +159,17 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, c *call, u
 	return nil
 }
 
+// signIn is startSession for someone who just proved who they are with a
+// password (and second factor) or a passkey: it also carries the offer to link
+// the single sign-on user they tried first.
+func (s *Server) signIn(w http.ResponseWriter, r *http.Request, c *call, u store.User) error {
+	csrf, err := s.openSession(w, r, c, u)
+	if err != nil {
+		return err
+	}
+	return ok(w, sessionView{Authenticated: true, User: viewMe(u), CSRF: csrf, SSOOffer: s.offerSSO(w, r, c)})
+}
+
 // createSession signs u in on this device without writing a body (the sign-in
 // that ends in a redirect).
 func (s *Server) createSession(w http.ResponseWriter, r *http.Request, c *call, u store.User) error {
@@ -195,6 +206,8 @@ type sessionView struct {
 	EmailSent bool    `json:"emailSent,omitempty"`
 	User      *meView `json:"user,omitempty"`
 	CSRF      string  `json:"csrf,omitempty"`
+	// SSOOffer: single sign-on was tried first and found no account; this session may link it.
+	SSOOffer *ssoOfferView `json:"ssoOffer,omitempty"`
 }
 
 // dummy returns a fixed hash verified for unknown users, so a login for a
@@ -258,7 +271,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request, c *call) error {
 			s.log.Error("rehash", "err", err)
 		}
 	}
-	if err := s.startSession(w, r, c, u, http.StatusOK); err != nil {
+	if err := s.signIn(w, r, c, u); err != nil {
 		return err
 	}
 	s.recordSignin(ctx, r, c, u, nil)

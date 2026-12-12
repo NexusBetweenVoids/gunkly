@@ -5,6 +5,7 @@
   import Alert from '../components/Alert.svelte';
   import Button from '../components/Button.svelte';
   import Field from '../components/Field.svelte';
+  import Lazy from '../components/Lazy.svelte';
   import SecondFactor from '../components/SecondFactor.svelte';
   import { api } from '../lib/api';
   import { safeNext } from '../lib/safenext';
@@ -67,9 +68,16 @@
     }
   }
 
+  let offer = $state.raw<SessionView | null>(null); // signed in; first asks whether to link the single sign-on user
+
   async function done(s: SessionView): Promise<void> {
-    await adopt(s);
     password = '';
+    if (s.ssoOffer) offer = s;
+    else await enter(s);
+  }
+
+  async function enter(s: SessionView): Promise<void> {
+    await adopt(s);
     if (next.startsWith('/oauth/')) location.assign(href(next)); // server-rendered consent page, not a SPA route
     else navigate(next, true);
   }
@@ -94,6 +102,17 @@
   }
 </script>
 
+{#if offer}
+  {@const s = offer}
+  <Lazy
+    load={() => import('../components/SsoOffer.svelte')}
+    ns={['auth']}
+    props={{
+      account: s.ssoOffer?.account,
+      ondone: (linked: boolean) => enter(linked && s.user ? { ...s, user: { ...s.user, ssoLinked: true } } : s),
+    }}
+  />
+{:else}
 <section class="card narrow auth">
   <p class="logo-hero"><Logo size={72} /></p>
   <h1>{t('signIn.title')}{#if app.instance.hostedMode}
@@ -185,6 +204,7 @@
   {/if}
   <LegalLinks />
 </section>
+{/if}
 
 <style>
   .forgot {

@@ -4,6 +4,19 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Single sign-on: when someone tries it before their account is linked and then signs in with their password or a passkey, Gunkly asks whether to sign in that way from now on and links the two on a yes, without a trip to Settings. It names the provider account and never links without asking. API: `ssoOffer` in the `POST /api/v1/session` answer, `POST` and `DELETE /api/v1/account/sso/offer`.
+- The logo as SVG (`docs/assets/logo/`), and a fuller Pocket ID guide in `docs/sso.md`.
+
+### Changed
+
+- Notifications library shoutrrr 0.26.0: long Discord messages are split at spaces instead of in the middle of a word.
+
+### Fixed
+
+- AI assistants (MCP): whole numbers sent as `3.0` or `1e2` are accepted again (MCP go-sdk 1.9.1; a regression in 1.9.0).
+
 ## [0.16.1] - 2026-12-12
 
 ### Added
