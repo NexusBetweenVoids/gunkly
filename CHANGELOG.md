@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 - Administration, Users: sort the list by last activity, newest or oldest first (oldest first shows accounts nobody uses any more). The default stays by username.
 
+### Security
+
+- Built with Go 1.27.5 and `golang.org/x/net` 0.64.0 (with `x/crypto` 0.60.0), which fix GO-2026-7037, GO-2026-7038, GO-2026-7039, GO-2026-7049, GO-2026-7051 and GO-2026-7052 in the HTTP/2 server, `net/http`, `mime/multipart` and `encoding/json`.
+
 ### Removed
 
 - The old addresses `/account/…` and `/households/{id}/…`, which have pointed to Settings since it became one screen. Bookmarks to them now show "Page not found"; use `/settings/…` instead.
