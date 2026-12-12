@@ -10,16 +10,16 @@
   import Select from '../components/Select.svelte';
   import Sheet from '../components/Sheet.svelte';
   import { api } from '../lib/api';
-  import { addDays, fmt, householdToday, initials, parseYmd, ymd } from '../lib/dates';
+  import { addDays, fmt, householdToday, initials } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { t, type Key } from '../lib/i18n';
   import { everyText, inYears, nameOf, UNIT, type Interval, type Unit } from '../lib/names';
   import { DEFAULT_MINUTE, derive, hm, PRESET_REMINDERS, toMinute } from '../lib/reminders';
   import { navigate } from '../lib/router.svelte';
-  import { DAYS, describe, fromRRule, newRule, nthKey, representable, toRRule, type Rule } from '../lib/rrule';
+  import { DAYS, describe, fromRRule, monthName, newRule, nextDate, nextInterval, nthKey, representable, toRRule, type Rule } from '../lib/rrule';
   import { app, currentHousehold } from '../lib/session.svelte';
   import { toast } from '../lib/toast.svelte';
-  import type { Area, Chore, Member, Reminder, Template } from '../lib/types';
+  import type { Area, Chore, Member, Reminder, Schedule, Template } from '../lib/types';
 
   let { id }: { id?: string } = $props();
 
@@ -48,13 +48,14 @@
   // A stored rule the builder cannot show exactly (set through the API, e.g. with BYSETPOS): kept as it is
   // unless the user picks another repeat or replaces it.
   let rawRule = $state('');
-  // "On": pins a weekly or monthly interval to weekdays, a date, or e.g. the first Saturday. Saved as a
+  // "On": pins a weekly, monthly or yearly interval to weekdays, a date, or e.g. the first Saturday. Saved as a
   // calendar rule; with nothing picked it stays a plain interval.
   let onDays = $state<string[]>([]);
   let monthOn = $state<'any' | 'date' | 'nth'>('any');
   let monthDay = $state(1);
   let nth = $state(1);
   let nthDay = $state('SA');
+  let onMonth = $state(1); // yearly: the month of the date or weekday
   let anchor = $state<'from_completion' | 'from_scheduled'>('from_completion');
   let reminder = $state('');
   let customRem = $state<Reminder[]>([]);
@@ -113,34 +114,32 @@
     if (unit === 'week' && onDays.length) return { ...r, freq: 'WEEKLY', weekdays: onDays };
     if (unit === 'month' && monthOn === 'date') return { ...r, freq: 'MONTHLY', mode: 'day', day: monthDay };
     if (unit === 'month' && monthOn === 'nth') return { ...r, freq: 'MONTHLY', mode: 'nth', nth, weekday: nthDay };
+    if (unit === 'year' && monthOn === 'date') return { ...r, freq: 'YEARLY', months: [onMonth], mode: 'day', day: monthDay };
+    if (unit === 'year' && monthOn === 'nth') return { ...r, freq: 'YEARLY', months: [onMonth], mode: 'nth', nth, weekday: nthDay };
     return null;
   });
 
-  // Weekday code (MO..SU) and whether a date matches the "On" choice.
-  const dow = (s: string) => DAYS[(parseYmd(s).getUTCDay() + 6) % 7];
-  function matches(s: string, r: Rule): boolean {
-    const d = parseYmd(s);
-    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
-    if (r.freq === 'WEEKLY') return r.weekdays.includes(dow(s));
-    if (r.mode === 'day') return r.day === -1 ? d.getUTCDate() === last : d.getUTCDate() === r.day;
-    if (dow(s) !== r.weekday) return false;
-    return r.nth === -1 ? d.getUTCDate() + 7 > last : Math.ceil(d.getUTCDate() / 7) === r.nth;
-  }
   // After changing "On", move the first due date to the first matching day from it (or from today).
   function alignFirstDue(): void {
-    const r = pinned;
-    if (!r) return;
-    let s = firstDue && firstDue > today ? firstDue : today;
-    for (let i = 0; i < 400 && !matches(s, r); i++) s = addDays(s, 1);
-    firstDue = s;
+    if (pinned) firstDue = firstMatch(pinned, firstDue && firstDue > today ? firstDue : today);
   }
+  // INTERVAL counts from the first match, so "every 2 years" starts at the next October, not two years on.
+  const firstMatch = (r: Rule, from: string): string => nextDate({ ...r, interval: 1 }, from, addDays(from, -1)) || from;
   function toggleDay(d: string): void {
     onDays = onDays.includes(d) ? onDays.filter((x) => x !== d) : [...onDays, d];
     alignFirstDue();
   }
   function setMonthOn(v: typeof monthOn): void {
+    if (monthOn === 'any' && firstDue) onMonth = Number(firstDue.slice(5, 7));
     monthOn = v;
-    if (v === 'date' && firstDue) monthDay = parseYmd(firstDue).getUTCDate();
+    if (v === 'date' && firstDue) monthDay = Math.min(Number(firstDue.slice(8)), monthLength);
+    alignFirstDue();
+  }
+  // Yearly on a date: only the days the month can have (February: 29, in leap years).
+  const monthLength = $derived(unit === 'year' ? new Date(Date.UTC(2024, onMonth, 0)).getUTCDate() : 31);
+  function setOnMonth(m: number): void {
+    onMonth = m;
+    if (monthOn === 'date') monthDay = Math.min(monthDay, monthLength);
     alignFirstDue();
   }
 
@@ -167,18 +166,26 @@
       rawRule = representable(c.schedule.rrule ?? '') ? '' : (c.schedule.rrule ?? '');
     }
     repeat = c.kind === 'oneoff' ? 'none' : c.schedule.type === 'rrule' ? 'rule' : 'interval';
-    if (repeat === 'rule') adoptSimpleRule(c.schedule.rrule ?? '');
+    if (repeat === 'rule') adoptSimpleRule(c.schedule.rrule ?? '', c.dueDate || firstDue);
     notesOpen = !!notes || !!link;
   }
 
-  // A rule the "On" line can show (weekly on weekdays, monthly on a date or an nth weekday) opens as an
-  // interval with "On" set; anything else stays a custom rule.
-  function adoptSimpleRule(s: string): void {
+  // A rule the "On" line can show (weekly on weekdays, monthly or yearly on a date or an nth weekday) opens as
+  // an interval with "On" set; anything else stays a custom rule. Every 24 months on the first Monday is
+  // every 2 years in the month it is due.
+  function adoptSimpleRule(s: string, due: string): void {
     if (!representable(s)) return; // something the builder cannot represent
     if (rule.freq === 'WEEKLY' && rule.weekdays.length) [unit, onDays] = ['week', [...rule.weekdays]];
-    else if (rule.freq === 'MONTHLY' && rule.mode === 'day') [unit, monthOn, monthDay] = ['month', 'date', rule.day];
-    else if (rule.freq === 'MONTHLY' && rule.mode === 'nth') [unit, monthOn, nth, nthDay] = ['month', 'nth', rule.nth, rule.weekday];
-    else return;
+    else if (rule.freq === 'WEEKLY' || rule.mode === 'none') return;
+    else {
+      const months = rule.freq === 'MONTHLY' ? [Number(due.slice(5, 7))] : rule.months;
+      const v = rule.freq === 'MONTHLY' ? inYears({ every: rule.interval, unit: 'month' }) : { every: rule.interval, unit: 'year' as Unit };
+      if (v.unit === 'year' && (months.length !== 1 || v.every > 83)) return;
+      [unit, n, onMonth, repeat] = [v.unit, v.every, months[0], 'interval'];
+      if (rule.mode === 'day') [monthOn, monthDay] = ['date', rule.day];
+      else [monthOn, nth, nthDay] = ['nth', rule.nth, rule.weekday];
+      return;
+    }
     [n, repeat] = [rule.interval, 'interval'];
   }
 
@@ -204,6 +211,7 @@
       if (!c) assignees = rememberedAssignees().filter((u) => members.some((x) => x.userId === u));
       if (c) {
         applyChore(c);
+        stored = { c, key: scheduleKey };
         if (c.reminderPreset === 'custom') {
           customRem = (await api<{ reminders: Reminder[] }>('GET', `${base}/chores/${id}/reminders`)).reminders;
           const d = derive(customRem);
@@ -233,6 +241,45 @@
     sheet = '';
   }
 
+  // The repeat as it is now, and the chore being edited with the repeat it came with: while that is untouched
+  // it is sent back exactly as stored (the server then leaves the due date alone).
+  const scheduleKey = $derived(
+    repeat === 'none' ? 'once' : repeat === 'rule' ? rawRule || toRRule(rule) : pinned ? toRRule(pinned) : `${n}${unit}`,
+  );
+  let stored = $state.raw<{ c: Chore; key: string } | null>(null);
+  const sameRepeat = $derived(!!stored && stored.key === scheduleKey);
+  const sameFirst = $derived(!!stored && stored.c.schedule.firstDue === firstDue);
+  const months = (): { every: number; unit: 'day' | 'week' | 'month' } => (unit === 'year' ? { every: n * 12, unit: 'month' } : { every: n, unit });
+
+  function schedule(): Schedule {
+    if (stored && sameRepeat && sameFirst) return { ...stored.c.schedule, anchor };
+    const first = pinned && !sameFirst ? firstMatch(pinned, firstDue) : firstDue;
+    return repeat === 'rule' || pinned
+      ? { type: 'rrule', rrule: repeat === 'rule' && rawRule ? rawRule : toRRule(pinned ?? rule), anchor, firstDue: first }
+      : { type: 'interval', interval: months(), anchor, firstDue: first };
+  }
+
+  // When it is due first and then, as the server works it out (prepareChore and NextDue): the date typed is
+  // only where the search for a matching day starts. '' where the editor cannot tell.
+  const upcoming = $derived.by((): { due: string; then: string } => {
+    if (!firstDue || repeat === 'none') return { due: firstDue, then: '' };
+    const raw = repeat === 'rule' && !!rawRule;
+    const r = pinned ?? (repeat === 'rule' && !raw ? rule : null);
+    const first = pinned && !sameFirst ? firstMatch(pinned, firstDue) : firstDue;
+    const cur = stored && sameFirst && stored.c.kind === 'recurring' ? stored.c.dueDate : '';
+    let due: string;
+    if (cur && sameRepeat) due = cur;
+    else if (raw) return { due: '', then: '' };
+    else {
+      const before = addDays(cur > first ? cur : first, -1); // a changed repeat does not go back in time
+      due = r ? nextDate(r, first, before) : nextInterval(months().every, months().unit, first, before);
+    }
+    if (!due || raw) return { due, then: '' };
+    if (r) return { due, then: nextDate(r, due, due) };
+    const day = anchor === 'from_scheduled' ? Number(first.slice(8)) : undefined; // the 31st stays the 31st
+    return { due, then: nextInterval(months().every, months().unit, due, due, day) };
+  });
+
   async function submit(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     err = linkErr = '';
@@ -252,9 +299,7 @@
         name: name.trim(), notes, link: link.trim(), ...(areasOn ? { areaId: area } : {}), assignees,
         rotation: takesTurns, advanceOn: onlyTurn ? 'assignee' : 'any',
         kind: recurring ? 'recurring' : 'oneoff',
-        schedule: repeat === 'rule' || pinned
-          ? { type: 'rrule', rrule: repeat === 'rule' && rawRule ? rawRule : toRRule(pinned ?? rule), anchor, firstDue }
-          : { type: 'interval', interval: unit === 'year' ? { every: n * 12, unit: 'month' } : { every: n, unit }, anchor, firstDue },
+        schedule: schedule(),
         reminderPreset: custom ? (id ? null : '') : reminder,
         ...(sendTime ? { reminderTime: remTime } : {}),
       };
@@ -308,16 +353,8 @@
   const toggle = (uid: string) => (assignees = assignees.includes(uid) ? assignees.filter((x) => x !== uid) : [...assignees, uid]);
 
   // Row summaries and the "Next:" preview.
-  // With the year when it is (nearly) a year away, or "every 2 years" would show the same date twice.
-  const day = (s: string) => fmt(s, { weekday: 'short', day: 'numeric', month: 'short', ...(s > addDays(today, 330) ? { year: 'numeric' } : {}) });
-  function addPeriod(s: string, every: number, u: Unit): string {
-    if (u === 'year') return addPeriod(s, every * 12, 'month');
-    if (u !== 'month') return addDays(s, every * (u === 'week' ? 7 : 1));
-    const d = parseYmd(s);
-    const m = d.getUTCMonth() + every;
-    const last = new Date(Date.UTC(d.getUTCFullYear(), m + 1, 0)).getUTCDate();
-    return ymd(new Date(Date.UTC(d.getUTCFullYear(), m, Math.min(d.getUTCDate(), last))));
-  }
+  // With the year unless it is this one, or "every 2 years" would show the same date twice.
+  const day = (s: string) => fmt(s, { weekday: 'short', day: 'numeric', month: 'short', ...(s.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
   const today = householdToday();
   const repeatText = $derived(
     repeat === 'none' ? t('repeat.none')
@@ -326,17 +363,19 @@
         : everyText({ every: n, unit }),
   );
   const repeatSub = $derived(
-    !firstDue ? '' : repeat === 'none' ? t('chore.dueOn', { date: day(firstDue) })
-      : t(anchor === 'from_completion' ? 'chore.startsFromDone' : 'chore.startsFixed', { date: day(firstDue) }),
+    !upcoming.due ? '' : repeat === 'none' ? t('chore.dueOn', { date: day(firstDue) })
+      : stored && sameFirst ? t(anchor === 'from_completion' ? 'chore.dueFromDone' : 'chore.dueFixed', { date: day(upcoming.due) })
+        : t(anchor === 'from_completion' ? 'chore.startsFromDone' : 'chore.startsFixed', { date: day(upcoming.due) }),
   );
   const nextText = $derived(
-    !firstDue || repeat === 'none' ? ''
-      : repeat === 'rule' || pinned ? t('chore.nextOnly', { date: day(firstDue) })
-        : t(anchor === 'from_completion' ? 'chore.nextAbout' : 'chore.next', { date: day(firstDue), next: day(addPeriod(firstDue, n, unit)) }),
+    !upcoming.due || repeat === 'none' ? ''
+      : !upcoming.then ? t('chore.nextOnly', { date: day(upcoming.due) })
+        : t(anchor === 'from_completion' ? 'chore.nextAbout' : 'chore.next', { date: day(upcoming.due), next: day(upcoming.then) }),
   );
   const dayLong = (d: string) => fmt(`2024-01-0${DAYS.indexOf(d) + 1}`, { weekday: 'long' }); // 2024-01-01 is a Monday
   const dayShort = (d: string) => fmt(`2024-01-0${DAYS.indexOf(d) + 1}`, { weekday: 'short' });
-  const monthDays = [...Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), { value: '-1', label: t('rule.lastDay.option') }];
+  const monthDays = $derived([...Array.from({ length: monthLength }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), { value: '-1', label: t('rule.lastDay.option') }]);
+  const monthNames = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: monthName(i + 1) }));
   const nths = [1, 2, 3, 4, 5, -1].map((v) => ({ value: String(v), label: t(nthKey(v)) }));
   const REMINDER_LABEL: Record<string, Key> = {
     '': 'reminder.default', gentle: 'reminder.gentle', nag: 'reminder.nag', none: 'reminder.none', custom: 'reminder.customOption',
@@ -350,6 +389,7 @@
   const quick = $derived(templates.slice(0, 4));
   function closeRepeat(): void {
     if (!firstDue) firstDue = today;
+    if (pinned && !sameFirst) firstDue = firstMatch(pinned, firstDue); // the date typed may not be a matching day
     sheet = '';
   }
 </script>
@@ -484,6 +524,10 @@
   {#if areaId === '__new'}<Field label={t('chore.newAreaName')} bind:value={newArea} maxlength={100} />{/if}
 </Sheet>
 
+{#snippet inMonth()}
+  <Select label={t('chore.month')} bind:value={() => String(onMonth), (v) => setOnMonth(Number(v))} options={monthNames} />
+{/snippet}
+
 <Sheet open={sheet === 'repeat'} title={t('chore.repeat')} onclose={closeRepeat}>
   <div class="stack-sm">
     <Field label={t('chore.firstDue')} type="date" bind:value={firstDue} required />
@@ -521,21 +565,23 @@
           </div>
           <p class="hint">{onDays.length ? t('chore.onDaysHint') : t('chore.onAnyHint')}</p>
         </div>
-      {:else if unit === 'month'}
+      {:else if unit === 'month' || unit === 'year'}
         <fieldset class="plain-fieldset stack-sm">
           <legend class="label">{t('chore.on')}</legend>
           <label class="opt"><input type="radio" name="monthOn" checked={monthOn === 'any'} onchange={() => setMonthOn('any')} /><span>{t('chore.onAny')}</span></label>
-          <label class="opt"><input type="radio" name="monthOn" checked={monthOn === 'date'} onchange={() => setMonthOn('date')} /><span>{t('chore.onDate')}</span></label>
+          <label class="opt"><input type="radio" name="monthOn" checked={monthOn === 'date'} onchange={() => setMonthOn('date')} /><span>{t(unit === 'year' ? 'chore.onDateYear' : 'chore.onDate')}</span></label>
           {#if monthOn === 'date'}
-            <div class="indent">
+            <div class="indent row">
+              {#if unit === 'year'}{@render inMonth()}{/if}
               <Select label={t('rule.dayOfMonth')} bind:value={() => String(monthDay), (v) => { monthDay = Number(v); alignFirstDue(); }} options={monthDays} />
             </div>
           {/if}
-          <label class="opt"><input type="radio" name="monthOn" checked={monthOn === 'nth'} onchange={() => setMonthOn('nth')} /><span>{t('chore.onNth')}</span></label>
+          <label class="opt"><input type="radio" name="monthOn" checked={monthOn === 'nth'} onchange={() => setMonthOn('nth')} /><span>{t(unit === 'year' ? 'chore.onNthYear' : 'chore.onNth')}</span></label>
           {#if monthOn === 'nth'}
             <div class="indent row">
               <Select label={t('rule.nth')} bind:value={() => String(nth), (v) => { nth = Number(v); alignFirstDue(); }} options={nths} />
               <Select label={t('rule.weekday')} bind:value={() => nthDay, (v) => { nthDay = v; alignFirstDue(); }} options={DAYS.map((d) => ({ value: d, label: dayLong(d) }))} />
+              {#if unit === 'year'}{@render inMonth()}{/if}
             </div>
           {/if}
         </fieldset>

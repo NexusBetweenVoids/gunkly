@@ -509,6 +509,79 @@ test('repeat yearly: every 2 years is saved as 24 months and shown as years agai
   expect(await interval(old.name)).toEqual({ every: 36, unit: 'month' });
 });
 
+test('yearly "On": a weekday or date in a month, with the real first date and the one after it', async ({ world }) => {
+  const u = await world.newUser();
+  const { page } = await u.open();
+  const h = await world.household(u);
+  const sheet = page.getByRole('dialog', { name: 'Repeat' });
+  const repeatRow = page.getByRole('button', { name: /^Repeat:/ });
+  const preview = sheet.locator('.next');
+  type C = { name: string; dueDate: string; schedule: { rrule?: string; firstDue: string } };
+  const get = async (name: string) => (await u.api.get<C[]>(`/households/${h.id}/chores`)).find((c) => c.name === name)!;
+
+  // Every 2 years on the first Monday of October, looking from a Friday: it starts on the Monday.
+  const boiler = uniq('Boiler ');
+  await page.goto('/chores/new');
+  await page.getByLabel('Name').fill(boiler);
+  await repeatRow.click();
+  await sheet.getByText('Yearly', { exact: true }).click();
+  await sheet.getByRole('button', { name: 'One more' }).click();
+  await sheet.getByLabel(/^A weekday/).check();
+  await sheet.getByLabel('Weekday', { exact: true }).selectOption('MO');
+  await sheet.getByLabel('Month', { exact: true }).selectOption({ label: 'October' });
+  await sheet.getByLabel('First due date').fill('2027-10-01');
+  await expect(preview).toHaveText('Next: Mon, Oct 4, 2027, then about Mon, Oct 1, 2029');
+  await sheet.locator('input[value="from_scheduled"]').check();
+  await expect(preview).toHaveText('Next: Mon, Oct 4, 2027, then Mon, Oct 1, 2029');
+  await axe(page, 'repeat sheet, yearly on a weekday');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  await expect(repeatRow).toContainText('Every 2 years, in October, on the first Monday');
+  await expect(repeatRow).toContainText('Starts Mon, Oct 4, 2027');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: boiler })).toBeVisible();
+  const a = await get(boiler);
+  expect([a.schedule.rrule, a.schedule.firstDue, a.dueDate]).toEqual(['FREQ=YEARLY;INTERVAL=2;BYMONTH=10;BYDAY=1MO', '2027-10-04', '2027-10-04']);
+  await page.getByRole('link', { name: 'Edit' }).first().click();
+  await repeatRow.click();
+  await expect(sheet.getByRole('radio', { name: 'Yearly' })).toBeChecked();
+  await expect(sheet.getByLabel('Every', { exact: true })).toHaveValue('2');
+  await expect(sheet.getByLabel('Month', { exact: true })).toHaveValue('10');
+
+  // On a date: February offers no 30th, and the day follows the month.
+  await sheet.getByLabel(/^A date/).check();
+  await sheet.getByLabel('Day of the month').selectOption('31');
+  await sheet.getByLabel('Month', { exact: true }).selectOption({ label: 'February' });
+  await expect(sheet.getByLabel('Day of the month')).toHaveValue('29');
+  await expect(sheet.getByLabel('Day of the month').getByRole('option')).toHaveCount(30); // 29 and the last day
+
+  // Made as "every 24 months on the first Monday" before Yearly had this: opens as years, says when it is
+  // really due, and renaming it changes neither the stored rule nor the due date.
+  const rrule = 'FREQ=MONTHLY;INTERVAL=24;BYDAY=1MO';
+  const old = await world.chore(u, h, { name: uniq('CV '), kind: 'recurring', schedule: { type: 'rrule', rrule, anchor: 'from_scheduled', firstDue: '2027-10-01' } });
+  await page.goto(`/chores/${old.id}/edit`);
+  await expect(repeatRow).toContainText('Every 2 years, in October, on the first Monday');
+  await expect(repeatRow).toContainText('Next Mon, Oct 4, 2027 · fixed dates');
+  await repeatRow.click();
+  await expect(preview).toHaveText('Next: Mon, Oct 4, 2027, then Mon, Oct 1, 2029');
+  await sheet.getByRole('button', { name: 'Done' }).click();
+  const renamed = uniq('CV service ');
+  await page.getByLabel('Name').fill(renamed);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: renamed })).toBeVisible();
+  const b = await get(renamed);
+  expect([b.schedule.rrule, b.schedule.firstDue, b.dueDate]).toEqual([rrule, '2027-10-01', '2027-10-04']);
+
+  // A chore done before: editing shows the date it is due now, not when it once started.
+  const bins = await world.chore(u, h, { name: uniq('Bins '), schedule: { type: 'interval', interval: { every: 1, unit: 'week' }, anchor: 'from_scheduled', firstDue: ymd(0) } });
+  await u.api.post(`/households/${h.id}/chores/${bins.id}/complete`, {});
+  const due = (await get(bins.name)).dueDate;
+  expect(due).toBe(ymd(7));
+  const said = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${due}T00:00:00Z`));
+  await page.goto(`/chores/${bins.id}/edit`);
+  await expect(repeatRow).toContainText('Next ');
+  await expect(repeatRow).toContainText(said);
+});
+
 test('a calendar rule the editor cannot show (BYSETPOS) is shown as it is and kept when saving', async ({ world }) => {
   const u = await world.newUser();
   const { page } = await u.open();

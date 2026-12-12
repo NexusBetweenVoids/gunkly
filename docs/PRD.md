@@ -47,7 +47,7 @@ Gunkly tracks recurring household chores and home maintenance (gutters, washing-
 ### Chores and scheduling
 
 - **Recurring or one-off.** Editor defaults to recurring; one-off is under "Does not repeat" and is auto-archived on completion.
-- Recurrence: **interval** (every N days/weeks/months; the editor also offers years, stored as 12 months each) or **calendar rule** (e.g. 1st Saturday of the month, every April and October) stored as a documented RRULE subset (ADR 0005).
+- Recurrence: **interval** (every N days/weeks/months; the editor also offers years, stored as 12 months each; weekly, monthly and yearly can be pinned to weekdays, a date or an nth weekday, stored as a calendar rule) or **calendar rule** (e.g. 1st Saturday of the month, every April and October) stored as a documented RRULE subset (ADR 0005).
 - Next due date is computed **from completion** (default for interval) or **from scheduled date** (default for calendar); changeable per chore.
 - Edge cases: completing a multi-cycle-overdue "from scheduled" chore jumps to the next upcoming occurrence (no backlog); completing early cancels pending reminders for the current cycle; monthly on 29/30/31 falls on the month's last day; a nonexistent DST local time is sent at the next valid time.
 - **Assignees:** zero ("anyone"), one or many household members. One completion by anyone completes the chore for everyone.

@@ -4,6 +4,14 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Yearly chores can be pinned too: "On" offers a date (October 1) or a weekday (the first Monday of October), like Monthly. Chores that repeat every 12, 24, ... months on a date or weekday open as Yearly.
+
+### Changed
+
+- The chore editor says when a chore is really due. With a weekday or date picked it showed the first due date as typed ("Starts Fri, Oct 1") although the chore starts on the first matching day (Mon, Oct 4); now it shows that day, and the one after it, for every repeat. Editing a chore shows the date it is due next instead of when it once started, and dates in another year name the year.
+
 ## [0.16.2] - 2026-12-12
 
 ### Added
