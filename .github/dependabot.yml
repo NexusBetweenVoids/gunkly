@@ -45,3 +45,18 @@ updates:
     groups:
       images:
         patterns: ['*']
+  # The compose files users run (compose.postgres.yml, compose.sqlite.yml); test/idp/ stays pinned by hand.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: friday
+      time: "06:00"
+      timezone: Europe/Amsterdam
+    ignore:
+      # A new Postgres major cannot open an older data directory without a manual upgrade.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+    groups:
+      compose-images:
+        patterns: ['*']
