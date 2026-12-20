@@ -4,6 +4,16 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-20
+
+Dependency updates only; nothing changes in how Gunkly looks or works.
+
+### Changed
+
+- Notifications library shoutrrr 0.27.0, `golang.org/x/crypto` 0.62.0, `golang.org/x/text` 0.45.0, Svelte 5.61.1 and Vite 8.4.4.
+- `compose.postgres.yml` uses the current `postgres:18-alpine` image (still PostgreSQL 18.7, rebuilt on an updated Alpine); the container is built on the current `golang:1.27-alpine` image (still Go 1.27.5).
+- Build and test tools: Playwright 1.66.0, svelte-check 4.8.1, CodeQL action 4.39.7.
+
 ## [0.17.0] - 2026-12-12
 
 ### Added
