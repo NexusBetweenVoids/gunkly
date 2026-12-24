@@ -128,6 +128,9 @@ var ops = []op{
 	{name: "SkipChore", write: true, run: func(ctx context.Context, s *store.Store, a store.Actor, hh string, f *fixture) error {
 		return ignore(s.SkipChore(ctx, a, hh, f.choreA))
 	}},
+	{name: "UndoSkip", write: true, run: func(ctx context.Context, s *store.Store, a store.Actor, hh string, f *fixture) error {
+		return ignore(s.UndoSkip(ctx, a, hh, f.choreA, schedule.Date{Year: 2026, Month: 1, Day: 1}))
+	}},
 	{name: "SetChorePause", write: true, run: func(ctx context.Context, s *store.Store, a store.Actor, hh string, f *fixture) error {
 		return ignore(s.SetChorePause(ctx, a, hh, f.choreA, time.Time{}, true))
 	}},

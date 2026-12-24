@@ -10,6 +10,7 @@ import (
 
 	"github.com/NexusBetweenVoids/gunkly/internal/ids"
 	"github.com/NexusBetweenVoids/gunkly/internal/limits"
+	"github.com/NexusBetweenVoids/gunkly/internal/schedule"
 )
 
 // Completion sources.
@@ -145,16 +146,18 @@ func (t *tx) effectiveLimit(ctx context.Context, k limits.Kind, householdID stri
 	return limits.Defaults[k], nil
 }
 
-// pruneCompletions keeps the most recent CompletionsPerChore non-reverted
-// completions of a chore and deletes the older ones (history retention).
+// pruneCompletions keeps the most recent CompletionsPerChore completions of a
+// chore and deletes the rest (history retention): undone ones go first, then the
+// oldest. Undone ones count, because an export carries them and an import accepts
+// no more than the limit.
 func (t *tx) pruneCompletions(ctx context.Context, householdID, choreID string) error {
 	keep, err := t.effectiveLimit(ctx, limits.CompletionsPerChore, householdID)
 	if err != nil {
 		return err
 	}
 	_, err = t.exec(ctx, `DELETE FROM completions WHERE id IN (
-		SELECT id FROM completions WHERE chore_id = ? AND reverted_at IS NULL
-		ORDER BY completed_at DESC, id DESC LIMIT 1000000000 OFFSET ?)`, choreID, keep)
+		SELECT id FROM completions WHERE chore_id = ?
+		ORDER BY CASE WHEN reverted_at IS NULL THEN 0 ELSE 1 END, completed_at DESC, id DESC LIMIT 1000000000 OFFSET ?)`, choreID, keep)
 	return err
 }
 
@@ -230,6 +233,15 @@ func (t *tx) revertCompletion(ctx context.Context, householdID, completionID, ac
 			err = t.execOne(ctx, "UPDATE chores SET archived_at = NULL, updated_at = ? WHERE id = ? AND household_id = ?",
 				now, choreID, householdID)
 		} else {
+			// The household's time zone may have changed since: midnight of the
+			// restored date is worked out again.
+			if d, perr := schedule.ParseDate(prevDueDate); perr == nil && prevNext.Valid {
+				loc, lerr := t.zone(ctx, householdID)
+				if lerr != nil {
+					return lerr
+				}
+				prevNext.Int64 = OccurrenceInstant(d, loc).UnixMilli()
+			}
 			err = t.execOne(ctx, "UPDATE chores SET next_due = ?, due_date = ?, updated_at = ? WHERE id = ? AND household_id = ?",
 				prevNext, prevDueDate, now, choreID, householdID)
 		}

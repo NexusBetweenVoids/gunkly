@@ -4,6 +4,51 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Added
+
+- Skip once can be undone from the message that follows it, also when the chore was overdue (API: `POST .../chores/{chore}/skip/revert`).
+- Snooze offers the day and the week after the due date as buttons.
+- Someone who joins through an invite link first chooses how to be reminded.
+- Invite links under Settings, People can be shared from a phone, like in the welcome steps.
+- The calendar's month names the chores on wide screens.
+
+### Changed
+
+- The setup guide goes on to the welcome steps (household, starter chores, reminders, invite) instead of a bare household form.
+- Leaving a chore form with unsaved input asks first, and Back no longer opens the form of a chore that was just saved.
+- Phones: the circle of an open chore is empty; a tick in it looked as if the chore was done.
+- People with the same initial get another letter (Al, An), and a chore's page shows full names.
+- "Mine" is remembered on the device and only offered once a chore is assigned to someone.
+- Messages at the bottom of the screen can be closed and no longer pile up.
+- The buttons on a chore's page have captions on every screen, and suggested chores leave out the ones you have.
+- Each page has its own title, and keyboard and screen reader users keep their place after opening a page or marking a chore done.
+- Sign-up, invite, setup and profile forms mark the field that is wrong (API: `invalid` errors for an account name the field in `path`).
+
+### Fixed
+
+- Copying an invite link, token or code works over plain http.
+- The setup guide and the welcome steps say that reminders on a phone or in a browser need https.
+- The chore editor shows the reminder time in your own format, like the rest of the app.
+- Reminders: a short database error no longer loses a chore's reminder; it is queued on the next try. Reminder emails over the hourly email limit wait until there is room instead of failing after half an hour.
+- Email: a mail server that closes the connection right after accepting a message no longer makes Gunkly send it again.
+- Skipping a chore that counts from when it was last done keeps that day of the month instead of going back to the day of the first due date.
+- Saving an edit while someone else completes, snoozes or skips the chore no longer brings the old due date back.
+- A member who becomes a guest is no longer assigned to chores without turns either, and chores that were stuck because of it can be edited again.
+- Changing a household's time zone moves the due and pause times of its chores to midnight in the new zone.
+- Calendar feeds always contain the date a chore is due now, also when it was snoozed or is more than a year away.
+- An export of a chore with a very long history can be imported again: undone completions count towards the number kept, and go first.
+- Chore editor: saving again after an error no longer creates the chore twice, a chore whose reminders could not be loaded cannot be saved without them, and a template or AI suggestion replaces the days picked before it. Trying again during the first setup does not add chores or the household twice.
+- Home and Calendar ignore an answer that arrives after you switched to another household, list or month.
+- Turning on reminders for a device works again after Gunkly was installed anew at the same address.
+- Sign-up with the proof-of-work check works over plain http, and is faster everywhere.
+- AI suggestions and the AI connection test no longer end in a network error when the model needs more than a minute.
+- Hosted mode: confirming the email address of an account with a passkey no longer turns on emailed codes and replaces its recovery codes.
+- `gunkly migrate-db` can be run again after it failed while creating the tables.
+
+### Security
+
+- `gunkly backup <file>` creates the file readable by its owner only from the start, not just once the copy is complete.
+
 ## [0.17.1] - 2026-12-20
 
 Dependency updates only; nothing changes in how Gunkly looks or works.

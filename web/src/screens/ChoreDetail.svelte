@@ -5,17 +5,17 @@
   import Confirm from '../components/Confirm.svelte';
   import DateDialog from '../components/DateDialog.svelte';
   import Icon from '../components/Icon.svelte';
-  import Initials from '../components/Initials.svelte';
   import Select from '../components/Select.svelte';
   import { api } from '../lib/api';
   import { clock, dueText, fmt, fmtTime } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { formatDate, t, type Key } from '../lib/i18n';
+  import { keepFocus, pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { describeRRule } from '../lib/rrule';
   import { app, currentHousehold } from '../lib/session.svelte';
   import { everyText, STATUS } from '../lib/names';
-  import { toast } from '../lib/toast.svelte';
+  import { toast, undone } from '../lib/toast.svelte';
   import type { Area, Chore, Completion, Member, Page, Reminder } from '../lib/types';
 
   let { id }: { id: string } = $props();
@@ -73,18 +73,37 @@
       err = failure(x).message;
     } finally {
       busy = false;
+      keepFocus(); // some actions replace the button that was pressed
     }
   }
   const post = (p: string, body?: unknown) => () => api<Chore>('POST', `${base}/chores/${id}/${p}`, body);
+
+  // Undo in a message also works after this page was left; then the list on screen has to load again.
+  let left = false;
+  $effect(() => () => (left = true));
+  async function undo(path: string, msg: Key, body?: unknown): Promise<void> {
+    await act(post(path, body), msg);
+    if (!left) return;
+    undone.count++;
+    if (err) toast(err);
+  }
 
   async function done(): Promise<void> {
     await act(async () => {
       const r = await api<{ completion: Completion; chore: Chore }>('POST', `${base}/chores/${id}/complete`);
       toast(t('home.completed', { name: r.chore.name }), {
         label: t('common.undo'),
-        run: () => void act(post(`completions/${r.completion.id}/revert`), 'chore.undone'),
+        run: () => void undo(`completions/${r.completion.id}/revert`, 'chore.undone'),
       });
       return r.chore;
+    });
+  }
+  async function skip(): Promise<void> {
+    const dueDate = c!.dueDate;
+    await act(async () => {
+      const r = await post('skip')();
+      toast(t('chore.skipped'), { label: t('common.undo'), run: () => void undo('skip/revert', 'chore.skipUndone', { dueDate }) });
+      return r;
     });
   }
   function setTurn(uid: string): void {
@@ -105,7 +124,7 @@
 </script>
 
 {#if c}
-  <h1>{c.name}</h1>
+  <h1 use:pageTitle={c.name}>{c.name}</h1>
   <div aria-live="polite"><Alert message={err} /></div>
   <section class="card stack" aria-labelledby="c-info">
     <h2 id="c-info" class="visually-hidden">{t('chore.details')}</h2>
@@ -119,7 +138,7 @@
       {#if areasOn}<dt>{t('chore.area')}</dt><dd>{areas.find((a) => a.id === c!.areaId)?.name ?? t('chore.noArea')}</dd>{/if}
       <dt>{t('chore.repeat')}</dt><dd>{repeatText(c)}</dd>
       <dt>{t('chore.assignees')}</dt>
-      <dd>{#if c.assignees.length}<Initials names={c.assignees.map(who)} />{:else}{t('chore.anyone')}{/if}</dd>
+      <dd>{#if c.assignees.length}{c.assignees.map(who).join(', ')}{:else}{t('chore.anyone')}{/if}</dd>
       {#if c.rotation && c.turnUserId}
         <dt>{t('chore.turn')}</dt>
         <dd>
@@ -155,7 +174,7 @@
           {#if !paused}<Button onclick={done} {busy}>{t('common.done')}</Button>{/if}
           <div class="icons">
             <Button variant="quiet" class="btn-icon" aria-label={t('chore.snooze')} title={t('chore.snooze')} onclick={() => (dlg = 'snooze')}><Icon name="snooze" /><span class="cap" aria-hidden="true">{t('chore.snooze')}</span></Button>
-            {#if c.kind === 'recurring'}<Button variant="quiet" class="btn-icon" aria-label={t('chore.skip')} title={t('chore.skip')} {busy} onclick={() => act(post('skip'), 'chore.skipped')}><Icon name="skip" /><span class="cap" aria-hidden="true">{t('chore.short.skip')}</span></Button>{/if}
+            {#if c.kind === 'recurring'}<Button variant="quiet" class="btn-icon" aria-label={t('chore.skip')} title={t('chore.skip')} {busy} onclick={skip}><Icon name="skip" /><span class="cap" aria-hidden="true">{t('chore.short.skip')}</span></Button>{/if}
             {#if paused}
               <Button class="btn-icon" aria-label={t('chore.resume')} title={t('chore.resume')} {busy} onclick={() => act(post('resume'), 'chore.resumed')}><Icon name="resume" /><span class="cap" aria-hidden="true">{t('chore.resume')}</span></Button>
             {:else}
@@ -202,6 +221,7 @@
     open={dlg === 'snooze'}
     title={t('chore.snoozeTitle')}
     label={t('chore.snoozeUntil')}
+    due={c.dueDate}
     confirmLabel={t('chore.snooze')}
     {busy}
     onconfirm={(d) => act(post('snooze', { until: d }), 'chore.snoozed')}
@@ -240,15 +260,26 @@
     align-items: center;
     gap: 8px;
   }
-  /* Icons stay together; on narrow screens they drop below Done as one row. */
+  /* The other actions: one row below Done, each an icon with a short caption. */
   .icons {
     display: flex;
-    flex: 1 1 auto;
-    flex-wrap: wrap;
+    inline-size: 100%;
   }
   .icons :global(.btn-icon) {
-    min-inline-size: 40px;
-    inline-size: 40px;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 2px;
+    min-inline-size: 0;
+    max-inline-size: 7rem;
+    inline-size: auto;
+    min-block-size: 52px;
+    padding-block: 6px;
+  }
+  .cap {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.1;
+    white-space: nowrap;
   }
   .icons :global(.btn-quiet) {
     background: transparent;
@@ -261,37 +292,8 @@
       color: var(--text);
     }
   }
-  /* Touch screens have no tooltips: show a short caption under each icon. */
-  .cap {
-    display: none;
-  }
-  @media (hover: none) {
-    .icons {
-      flex-wrap: nowrap;
-      inline-size: 100%;
-    }
-    .icons :global(.btn-icon) {
-      flex: 1 1 0;
-      flex-direction: column;
-      gap: 2px;
-      min-inline-size: 0;
-      inline-size: auto;
-      min-block-size: 52px;
-      padding-block: 6px;
-    }
-    .cap {
-      display: block;
-      font-size: 0.6875rem;
-      font-weight: 500;
-      line-height: 1.1;
-      white-space: nowrap;
-    }
-    .icons :global(.btn-icon.remove) {
-      margin-inline-start: 0;
-    }
-  }
   /* Narrow phones: captions need more room than one row gives, so use two rows of four. */
-  @media (hover: none) and (max-width: 28rem) {
+  @media (max-width: 28rem) {
     .icons {
       display: grid;
       grid-template-columns: repeat(4, 1fr);

@@ -309,14 +309,14 @@ test('the reminder time of a chore is set in the editor and shown again when reo
   await sheet.getByLabel(/^Nag/).check();
   await sheet.getByLabel('Remind me at').fill('07:30');
   await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(remRow).toContainText('At 07:30');
+  await expect(remRow).toContainText('At 7:30 AM');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
   // Reopen: the preset name and the time are shown; saving another field keeps them.
   await page.getByRole('link', { name: 'Edit' }).first().click();
   await expect(remRow).toContainText('Nag');
-  await expect(remRow).toContainText('At 07:30');
+  await expect(remRow).toContainText('At 7:30 AM');
   await page.getByLabel('Name').fill(`${name}2`);
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByRole('heading', { level: 1, name: `${name}2` })).toBeVisible();

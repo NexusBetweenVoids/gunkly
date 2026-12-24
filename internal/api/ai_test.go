@@ -3,11 +3,13 @@ package api
 import (
 	"encoding/json"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/limits"
 	"github.com/NexusBetweenVoids/gunkly/internal/schedule"
@@ -241,5 +243,27 @@ func TestAIPromptKeepsTextAsData(t *testing.T) {
 	msgs = aiPrompt("x", schedule.Date{Year: 2026, Month: 11, Day: 21}, []string{`Kitchen "x"`}, []string{"Sam"})
 	if msgs[1].Content != `{"areas":["Kitchen \"x\""],"members":["Sam"]}` || strings.Contains(msgs[0].Content, "Kitchen") {
 		t.Fatalf("%+v", msgs)
+	}
+}
+
+// The answer of a slow model must outlive the server's write timeout.
+func TestAllowSlowAIExtendsWriteTimeout(t *testing.T) {
+	s := &Server{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sw := &statusWriter{ResponseWriter: w}
+		s.allowSlowAI(sw)
+		time.Sleep(300 * time.Millisecond)
+		_, _ = io.WriteString(sw, "late")
+	}))
+	srv.Config.WriteTimeout = 100 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+	res, err := srv.Client().Get(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if b, err := io.ReadAll(res.Body); err != nil || string(b) != "late" {
+		t.Fatalf("got %q, %v", b, err)
 	}
 }

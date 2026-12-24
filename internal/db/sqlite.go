@@ -21,13 +21,25 @@ func (db *DB) BackupFile(ctx context.Context, dst string) error {
 	if strings.ContainsRune(dst, 0) {
 		return errors.New("db: invalid backup path")
 	}
-	// VACUUM INTO takes a string literal; dst is operator-supplied (CLI), and
-	// quoting doubles any single quote.
-	_, err := db.ExecContext(ctx, "VACUUM INTO '"+strings.ReplaceAll(dst, "'", "''")+"'")
-	if err != nil {
+	// Backups hold every household's data: owner-only from the first byte,
+	// whatever the umask. SQLite writes into an existing file only if it is empty.
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600) //nolint:gosec // G304: operator-supplied path (CLI)
+	created := err == nil
+	if created {
+		err = f.Close()
+	}
+	if err != nil && !errors.Is(err, os.ErrExist) {
 		return fmt.Errorf("db: backup: %w", err)
 	}
-	// Backups hold every household's data: owner-only, whatever the umask.
+	// VACUUM INTO takes a string literal; dst is operator-supplied (CLI), and
+	// quoting doubles any single quote.
+	_, err = db.ExecContext(ctx, "VACUUM INTO '"+strings.ReplaceAll(dst, "'", "''")+"'")
+	if err != nil {
+		if created {
+			_ = os.Remove(dst)
+		}
+		return fmt.Errorf("db: backup: %w", err)
+	}
 	return os.Chmod(dst, 0o600)
 }
 

@@ -12,6 +12,7 @@
   import { safeNext } from '../lib/safenext';
   import { failure } from '../lib/errors';
   import { has, t, type Key } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { adopt, app } from '../lib/session.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -118,7 +119,7 @@
 {:else}
 <section class="card narrow auth">
   <p class="logo-hero"><Logo size={72} /></p>
-  <h1>{t('signIn.title')}{#if app.instance.hostedMode}
+  <h1 use:pageTitle={t('signIn.title')}>{t('signIn.title')}{#if app.instance.hostedMode}
     <span class="badge beta" data-testid="beta-badge">{t('hosted.beta')}</span>{/if}</h1>
   {#if sso?.only}
   <div class="stack">

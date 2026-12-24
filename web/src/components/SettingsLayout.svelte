@@ -8,6 +8,7 @@
 
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { pageTitle } from '../lib/page';
   import Icon from './Icon.svelte';
 
   // A settings screen split into groups, each at its own URL (base/group).
@@ -34,9 +35,9 @@
      Otherwise (the list on phones, every wide screen) the screen's title. -->
 {#if picked}
   <a class="back" href={href(base)}><span aria-hidden="true">&lsaquo;</span> {title}</a>
-  <h1 class="group-title">{picked.label}</h1>
+  <h1 class="group-title" use:pageTitle={picked.label}>{picked.label}</h1>
 {/if}
-<h1 class="screen-title" class:has-group={!!picked}>{title}</h1>
+<h1 class="screen-title" class:has-group={!!picked} use:pageTitle={picked?.label ?? title}>{title}</h1>
 {@render intro?.()}
 <div class="settings" class:bare={!picked}>
   <nav aria-label={title}>

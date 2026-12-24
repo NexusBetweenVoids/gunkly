@@ -3,7 +3,7 @@
   import Button from '../../components/Button.svelte';
   import Field from '../../components/Field.svelte';
   import { api } from '../../lib/api';
-  import { failure } from '../../lib/errors';
+  import { failure, fieldOf, focusInvalid, type Failure } from '../../lib/errors';
   import { available, languageName, locale, t, useLanguage, type Key } from '../../lib/i18n';
   import { localZone, zones } from '../../lib/zones';
   import { app, currentHousehold } from '../../lib/session.svelte';
@@ -19,7 +19,8 @@
   let timeZone = $state(u.timeZone ?? '');
   let theme = $state<Theme>(storedTheme());
   let busy = $state(false);
-  let err = $state('');
+  let err = $state<Failure>({ code: '', message: '' });
+  const on = (field: string) => (fieldOf(err) === field ? err.message : '');
 
   const themes: { v: Theme; k: Key }[] = [
     { v: 'system', k: 'theme.system' },
@@ -38,8 +39,9 @@
 
   async function save(e: SubmitEvent): Promise<void> {
     e.preventDefault();
+    const form = e.currentTarget as HTMLElement;
     busy = true;
-    err = '';
+    err = { code: '', message: '' };
     try {
       app.user = await api<Me>('PATCH', '/me', {
         displayName: displayName.trim(),
@@ -51,7 +53,8 @@
       if (useLanguage(app.user.locale)) return; // reloads in the new language
       toast(t('common.saved'));
     } catch (x) {
-      err = failure(x).message;
+      err = failure(x);
+      focusInvalid(form);
     } finally {
       busy = false;
     }
@@ -61,11 +64,12 @@
 <section class="card" aria-labelledby="a-profile">
   <h2 id="a-profile">{t('account.profile')}</h2>
   <form class="stack" onsubmit={save}>
-    <Field label={t('field.displayName')} bind:value={displayName} required maxlength={100} autocomplete="name" />
+    <Field label={t('field.displayName')} bind:value={displayName} required maxlength={100} autocomplete="name" error={on('displayName')} />
     <Field
       label={t('field.username')}
       hint={t('profile.usernameHint')}
       bind:value={username}
+      error={on('username')}
       required
       autocomplete="username"
       autocapitalize="none"
@@ -98,7 +102,7 @@
     {#if effectiveZone !== localZone && zoneList.includes(localZone)}
       <p class="hint zone-use"><button type="button" class="linkish" onclick={() => (timeZone = localZone)}>{t('account.timeZoneUseShort', { zone: localZone })}</button></p>
     {/if}
-    <Alert message={err} />
+    {#if !fieldOf(err)}<Alert message={err.message} />{/if}
     <div><Button type="submit" {busy}>{t('common.save')}</Button></div>
   </form>
 </section>

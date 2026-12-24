@@ -302,3 +302,33 @@ func TestMigrateDBArguments(t *testing.T) {
 		t.Errorf("missing source: %v", err)
 	}
 }
+
+// A migration that fails half-way must not leave tables that block a retry.
+func TestMigrateDBCleansUpFailedMigration(t *testing.T) {
+	pgOnly(t)
+	ctx := context.Background()
+	url, _ := populatedSQLite(t)
+	src, err := db.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer src.Close()
+	dst, err := db.Open(ctx, dbtest.URL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dst.Close()
+	// Not a table, so the target counts as empty, but the name is taken.
+	if _, err := dst.ExecContext(ctx, "CREATE VIEW webhooks AS SELECT 1 AS one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CopyToPostgres(ctx, src, dst); err == nil {
+		t.Fatal("migrated over a view")
+	}
+	if _, err := dst.ExecContext(ctx, "DROP VIEW webhooks"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.CopyToPostgres(ctx, src, dst); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+}

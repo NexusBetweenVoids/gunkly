@@ -402,6 +402,7 @@
   "audit.email_otp_disable": "Códigos por correo desactivados",
   "audit.chore_delete": "Tarea eliminada",
   "audit.chore_skip": "Tarea saltada una vez",
+  "audit.chore_skip_undo": "Salto deshecho",
   "audit.completion_revert": "Tarea hecha deshecha",
   "audit.owner_transfer": "Propiedad del hogar transferida",
   "audit.account_delete": "Cuenta eliminada",

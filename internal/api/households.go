@@ -358,8 +358,13 @@ type newAccount struct {
 // validate checks the fields and returns the store input with the password
 // hashed.
 func (s *Server) validate(ctx context.Context, a newAccount) (store.NewUser, error) {
-	if !validName(a.DisplayName) || !usernameRE.MatchString(a.Username) || (a.Email != "" && !emailRE.MatchString(a.Email)) {
-		return store.NewUser{}, errInvalid
+	switch {
+	case !validName(a.DisplayName):
+		return store.NewUser{}, invalidAt("displayName", "must be 1 to 100 characters")
+	case !usernameRE.MatchString(a.Username):
+		return store.NewUser{}, invalidAt("username", usernameRule)
+	case a.Email != "" && !emailRE.MatchString(a.Email):
+		return store.NewUser{}, invalidAt("email", "must be an email address")
 	}
 	if err := s.checkNewPassword(ctx, a.Password); err != nil {
 		return store.NewUser{}, err

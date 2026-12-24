@@ -3,10 +3,11 @@
   import Alert from '../../components/Alert.svelte';
   import Button from '../../components/Button.svelte';
   import Field from '../../components/Field.svelte';
+  import InviteLink from '../../components/InviteLink.svelte';
   import { api } from '../../lib/api';
-  import { copyText } from '../../lib/clip';
   import { failure } from '../../lib/errors';
   import { formatDate, t, type Key } from '../../lib/i18n';
+  import { app } from '../../lib/session.svelte';
   import { toast } from '../../lib/toast.svelte';
   import type { Invite, Role } from '../../lib/types';
 
@@ -114,10 +115,8 @@
   <Alert message={err} />
   {#if link}
     <div class="stack-sm mt-md">
-      <p class="label" id="new-invite">{t('invite.newLink')}</p>
-      <p class="mono" aria-labelledby="new-invite">{link}</p>
-      <p class="hint">{t('invite.linkOnce')}</p>
-      <div><Button variant="quiet" onclick={() => copyText(link)}>{t('common.copy')}</Button></div>
+      <p class="label">{t('invite.newLink')}</p>
+      <InviteLink {link} household={app.households.find((h) => h.id === id)?.name ?? ''} />
     </div>
   {/if}
   <h3 class="mt-lg">{t('invite.active')}</h3>

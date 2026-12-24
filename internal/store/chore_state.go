@@ -56,6 +56,26 @@ func (s *Store) SkipChore(ctx context.Context, a Actor, householdID, choreID str
 	})
 }
 
+// UndoSkip moves a chore back to due, the date it had before SkipChore. Skipping
+// from that date must lead to the current one; otherwise the chore was
+// completed, moved or edited since and it is ErrConflict. One-off chores are ErrInvalid. Member or owner;
+// archived chores are ErrConflict. Transactional like SnoozeChore.
+func (s *Store) UndoSkip(ctx context.Context, a Actor, householdID, choreID string, due schedule.Date) (Chore, error) {
+	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreUpdated, func(c Chore, _ *time.Location, today schedule.Date) (schedule.Date, error) {
+		rule, err := RuleOf(c)
+		if err != nil {
+			return schedule.Date{}, err
+		}
+		if rule == nil || due.Year < 1 || due.Year > 9000 {
+			return schedule.Date{}, ErrInvalid
+		}
+		if next, found := schedule.NextDue(rule, schedule.FromScheduled, due, today); !found || next.String() != c.DueDate {
+			return schedule.Date{}, ErrConflict
+		}
+		return due, nil
+	})
+}
+
 func (s *Store) moveOccurrence(ctx context.Context, a Actor, householdID, choreID, event string,
 	pick func(c Chore, loc *time.Location, today schedule.Date) (schedule.Date, error)) (Chore, error) {
 	var out Chore
@@ -70,11 +90,7 @@ func (s *Store) moveOccurrence(ctx context.Context, a Actor, householdID, choreI
 		if !c.ArchivedAt.IsZero() {
 			return ErrConflict
 		}
-		var tz string
-		if err := t.queryRow(ctx, "SELECT timezone FROM households WHERE id = ?", householdID).Scan(&tz); err != nil {
-			return notFound(err)
-		}
-		loc, err := time.LoadLocation(tz)
+		loc, err := t.zone(ctx, householdID)
 		if err != nil {
 			return err
 		}
@@ -148,6 +164,15 @@ func (t *tx) finishState(ctx context.Context, householdID, choreID string, out *
 	return err
 }
 
+// zone returns the household's time zone.
+func (t *tx) zone(ctx context.Context, householdID string) (*time.Location, error) {
+	var tz string
+	if err := t.queryRow(ctx, "SELECT timezone FROM households WHERE id = ?", householdID).Scan(&tz); err != nil {
+		return nil, notFound(err)
+	}
+	return time.LoadLocation(tz)
+}
+
 // lockChore takes the chore's row lock on Postgres (SQLite write transactions
 // are already serialised), so concurrent changes to its schedule run one after
 // the other. ErrNotFound if the chore is not in the household.
@@ -177,11 +202,7 @@ func (s *Store) CompleteChoreAuto(ctx context.Context, a Actor, householdID, cho
 		if err != nil {
 			return err
 		}
-		var tz string
-		if err := t.queryRow(ctx, "SELECT timezone FROM households WHERE id = ?", householdID).Scan(&tz); err != nil {
-			return notFound(err)
-		}
-		loc, err := time.LoadLocation(tz)
+		loc, err := t.zone(ctx, householdID)
 		if err != nil {
 			return err
 		}

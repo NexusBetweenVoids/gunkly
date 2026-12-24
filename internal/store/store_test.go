@@ -40,7 +40,7 @@ func choreIn(name string) store.ChoreInput {
 	return store.ChoreInput{
 		Name: name, Kind: store.KindRecurring, ScheduleType: store.ScheduleInterval, IntervalN: 1, IntervalUnit: "week",
 		Anchor: store.AnchorFromCompletion, FirstDue: "2026-11-21", DueDate: "2026-11-21",
-		NextDue: time.Date(2026, 11, 21, 8, 0, 0, 0, time.UTC),
+		NextDue: time.Date(2026, 11, 20, 23, 0, 0, 0, time.UTC), // midnight in Amsterdam, mkHousehold's zone
 	}
 }
 

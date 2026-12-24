@@ -29,7 +29,7 @@ test('first-run setup creates the admin and signs in', async ({ page }) => {
   await page.getByRole('button', { name: 'Skip the rest' }).click();
   await expect(page.getByRole('heading', { name: 'All set' })).toBeVisible();
   await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page).toHaveURL(/\/households\/new$/); // no household yet
+  await expect(page).toHaveURL(/\/welcome$/); // no household yet: on to the household, chores and reminders
   await expect(page.getByRole('link', { name: 'Administration', exact: true })).toBeVisible();
 
   // The admin is really signed in: a reload keeps the session.

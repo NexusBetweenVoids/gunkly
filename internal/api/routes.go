@@ -122,6 +122,7 @@ func (s *Server) registerRoutes() {
 	s.handle("POST /api/v1/households/{hh}/chores/{chore}/completions/{completion}/revert", member.withToken(store.ScopeComplete), s.revertCompletion)
 	s.handle("POST /api/v1/households/{hh}/chores/{chore}/snooze", member.withToken(store.ScopeComplete), s.snoozeChore)
 	s.handle("POST /api/v1/households/{hh}/chores/{chore}/skip", member.withToken(store.ScopeComplete), s.skipChore)
+	s.handle("POST /api/v1/households/{hh}/chores/{chore}/skip/revert", member.withToken(store.ScopeComplete), s.undoSkip)
 	s.handle("POST /api/v1/households/{hh}/chores/{chore}/pause", member.withToken(store.ScopeComplete), s.pauseChore)
 	s.handle("POST /api/v1/households/{hh}/chores/{chore}/resume", member.withToken(store.ScopeComplete), s.resumeChore)
 	s.handle("GET /api/v1/households/{hh}/chores/{chore}/reminders", guest.withToken(store.ScopeRead), s.getReminders)

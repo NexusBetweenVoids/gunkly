@@ -6,6 +6,7 @@
   import { api } from '../lib/api';
   import { failure } from '../lib/errors';
   import { t } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { refreshHouseholds, selectHousehold } from '../lib/session.svelte';
   import type { Household } from '../lib/types';
@@ -37,7 +38,7 @@
 </script>
 
 <section class="card narrow">
-  <h1>{t('nav.newHousehold')}</h1>
+  <h1 use:pageTitle={t('nav.newHousehold')}>{t('nav.newHousehold')}</h1>
   <form class="stack" onsubmit={submit}>
     <Field label={t('household.name')} bind:value={name} required maxlength={100} />
     <TimeZone bind:value={timezone} error={tzErr} />

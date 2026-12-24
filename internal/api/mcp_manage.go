@@ -170,6 +170,10 @@ func (m mcpCall) renameArea(ctx context.Context, in renameAreaIn) (any, error) {
 }
 
 func (m mcpCall) updateChore(ctx context.Context, in updateIn) (any, error) {
+	return retryStale(func() (any, error) { return m.updateChoreOnce(ctx, in) })
+}
+
+func (m mcpCall) updateChoreOnce(ctx context.Context, in updateIn) (any, error) {
 	h, err := m.household(ctx, in.Household, store.RoleMember)
 	if err != nil {
 		return nil, err

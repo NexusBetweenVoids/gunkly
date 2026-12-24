@@ -121,3 +121,21 @@ func FuzzEscapeFold(f *testing.F) {
 		}
 	})
 }
+
+// The feed always shows the date a chore is due now, also when it is off the
+// rule (snoozed) or more than a year away.
+func TestEventsKeepTheCurrentDueDate(t *testing.T) {
+	f := feed()
+	c := f.Chores[0]
+	c.RRule, c.DueDate = "FREQ=WEEKLY;BYDAY=MO", "2026-11-25" // a Wednesday
+	far := f.Chores[0]
+	far.ID, far.RRule, far.DueDate = "far", "FREQ=YEARLY;INTERVAL=2;BYMONTH=10;BYMONTHDAY=1", "2028-10-01"
+	f.Chores = []store.FeedChore{c, far}
+	var got []string
+	for _, e := range Events(f, schedule.Date{Year: 2026, Month: 11, Day: 21}) {
+		got = append(got, e.UID)
+	}
+	if len(got) < 3 || got[0] != "c1-20261125@gunkly" || got[1] != "c1-20261130@gunkly" || got[len(got)-1] != "far-20281001@gunkly" {
+		t.Fatalf("UIDs = %v", got)
+	}
+}

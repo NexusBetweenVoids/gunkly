@@ -3,6 +3,8 @@ package scheduler
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"github.com/NexusBetweenVoids/gunkly/internal/limits"
 	"log/slog"
 	"strings"
 	"testing"
@@ -199,5 +201,33 @@ func TestMailErrReason(t *testing.T) {
 		if got := MailErrReason(errors.New(in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Emails over the hourly cap wait for room, however long that takes.
+func TestEmailReminderCapPostpones(t *testing.T) {
+	f := newFixture(t)
+	m := &fakeMailer{}
+	f.emailOn(f.owner, "owner@example.com")
+	f.emailOn(f.member("bo", store.RoleMember), "bo@example.com")
+	f.chore("Dishes", "2026-11-21", "gentle")
+	if err := f.st.UpdateInstanceSettings(f.ctx, store.SettingsUpdate{Limits: map[string]int{string(limits.EmailsGlobalHour): 1}}); err != nil {
+		t.Fatal(err)
+	}
+	w := f.emailWorker(m)
+	w.cfg.Limits = limits.New(f.st)
+	w.cfg.Concurrency = 1
+	f.tickAt(w, "2026-11-21 08:59:00")
+	for min := 1; min < 60; min++ {
+		f.tickAt(w, fmt.Sprintf("2026-11-21 09:%02d:00", min))
+	}
+	if n := len(m.take()); n != 1 {
+		t.Fatalf("sent %d within the hour, want 1", n)
+	}
+	for min := range 10 {
+		f.tickAt(w, fmt.Sprintf("2026-11-21 10:%02d:00", min))
+	}
+	if n := len(m.take()); n != 1 {
+		t.Fatalf("sent %d after the hour, want the postponed one", n)
 	}
 }

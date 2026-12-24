@@ -449,6 +449,14 @@ func (s *Store) MarkDeliveryFailed(ctx context.Context, id, lastErr string, retr
 	})
 }
 
+// PostponeDelivery puts a pending delivery off until the given time without
+// counting an attempt: nothing was tried, there was no room to send it.
+func (s *Store) PostponeDelivery(ctx context.Context, id, reason string, until time.Time) error {
+	return s.inTx(ctx, true, func(t *tx) error {
+		return t.execOne(ctx, "UPDATE deliveries SET next_attempt_at = ?, last_error = ? WHERE id = ? AND status = 'pending'", ms(until), reason, id)
+	})
+}
+
 // DropDelivery deletes a pending delivery that must no longer be sent (its
 // occurrence was completed, snoozed or skipped, the chore was archived or
 // paused, the recipient muted it or left, or the channel is gone).

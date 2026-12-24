@@ -8,7 +8,9 @@
   import { addDays, fmt, parseYmd, today, weekStart, ymd } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { t } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { app, currentHousehold } from '../lib/session.svelte';
+  import { undone } from '../lib/toast.svelte';
   import type { Area, Chore, Member } from '../lib/types';
 
   type Entry = { choreId: string; name: string; dates: string[] };
@@ -56,28 +58,33 @@
   const canEdit = $derived(currentHousehold()?.role !== 'guest');
   $effect(() => {
     const hh = app.hhId;
-    void version;
+    void [version, undone.count];
     if (!hh) return;
+    let late = false; // another month, week or household was opened meanwhile
     api<{ items: Entry[] }>('GET', `/households/${hh}/calendar?from=${from}&to=${to}`)
-      .then((r) => ((entries = r.items), (err = '')))
-      .catch((x) => (err = failure(x).message));
+      .then((r) => late || ((entries = r.items), (err = '')))
+      .catch((x) => late || (err = failure(x).message));
+    return () => (late = true);
   });
   $effect(() => {
     const hh = app.hhId;
-    void version;
+    void [version, undone.count];
     if (!hh) return;
+    let late = false;
     Promise.all([
       api<Chore[]>('GET', `/households/${hh}/chores`),
       areasOn ? api<Area[]>('GET', `/households/${hh}/areas`) : Promise.resolve([] as Area[]),
       api<Member[]>('GET', `/households/${hh}/members`),
     ])
-      .then((r) => ([chores, areas, members] = r))
-      .catch((x) => (err = failure(x).message));
+      .then((r) => late || ([chores, areas, members] = r))
+      .catch((x) => late || (err = failure(x).message));
+    return () => (late = true);
   });
   const byId = $derived(new Map(chores.map((c) => [c.id, c])));
   const areaName = (id: string | null) => (!areasOn ? '' : areas.find((a) => a.id === id)?.name ?? '');
   const memberName = (id: string | null) => members.find((m) => m.userId === id)?.displayName ?? '';
   const who = (c: Chore) => c.assignees.map(memberName).filter(Boolean);
+  const everyone = $derived(members.map((m) => m.displayName));
   const turnName = (c: Chore) => (c.rotation && c.turnUserId ? memberName(c.turnUserId) : '');
 
   async function done(c: Chore): Promise<void> {
@@ -121,7 +128,7 @@
   const list = $derived(byDate[sel] ?? []);
 </script>
 
-<h1 class="visually-hidden">{t('nav.calendar')}</h1>
+<h1 class="visually-hidden" use:pageTitle={t('nav.calendar')}>{t('nav.calendar')}</h1>
 <div class="bar">
   <div class="nav">
     <Button variant="quiet" class="btn-icon" aria-label={t('calendar.prev')} onclick={() => shift(-1)}>&lsaquo;</Button>
@@ -172,7 +179,15 @@
             {#if n}
               {#if view === 'week'}
                 <ul aria-hidden="true">{#each byDate[d] as e (e.choreId)}<li class:late>{e.name}</li>{/each}</ul>
-              {:else}<span class="pill" class:late aria-hidden="true">{n}</span>{/if}
+              {:else}
+                <!-- Wide screens name the chores; phones have room for a number only. -->
+                {@const shown = n > 3 ? 2 : n}
+                <ul class="names" aria-hidden="true">
+                  {#each byDate[d].slice(0, shown) as e (e.choreId)}<li class:late>{e.name}</li>{/each}
+                  {#if n > shown}<li class="more">+{n - shown}</li>{/if}
+                </ul>
+                <span class="pill" class:late aria-hidden="true">{n}</span>
+              {/if}
             {/if}
           </td>
         {/each}
@@ -196,6 +211,7 @@
             due={sel}
             area={areaName(c.areaId)}
             names={who(c)}
+            {everyone}
             turn={turnName(c)}
             ondone={canEdit && sel === c.dueDate && c.status !== 'paused' && c.status !== 'none' ? () => done(c) : undefined}
           />
@@ -365,8 +381,20 @@
     color: var(--danger);
     font-weight: 600;
   }
+  @media (min-width: 768px) {
+    .cal:not(.week) td {
+      block-size: 92px;
+      vertical-align: top;
+    }
+    .cal:not(.week) .pill {
+      display: none;
+    }
+  }
   /* Phones: every month row the same height, the count under the date. */
   @media (max-width: 767px) {
+    .names {
+      display: none;
+    }
     .cal:not(.week) td {
       block-size: 52px;
       text-align: center;
@@ -390,6 +418,10 @@
     font-size: 0.75rem;
     display: grid;
     gap: 2px;
+  }
+  td li.more {
+    background: none;
+    color: var(--text-2);
   }
   td li {
     background: var(--surface-2);

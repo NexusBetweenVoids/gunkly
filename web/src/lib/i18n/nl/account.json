@@ -402,6 +402,7 @@
   "audit.email_otp_disable": "E-mailcodes uitgezet",
   "audit.chore_delete": "Taak verwijderd",
   "audit.chore_skip": "Taak één keer overgeslagen",
+  "audit.chore_skip_undo": "Overslaan ongedaan gemaakt",
   "audit.completion_revert": "Afvinken ongedaan gemaakt",
   "audit.owner_transfer": "Eigendom van het huishouden overgedragen",
   "audit.account_delete": "Account verwijderd",

@@ -158,6 +158,18 @@ func TestVerifyAutoEnrolsEmailOTP(t *testing.T) {
 	if err != nil || enrolled || u.EmailOTPEnabled || !u.TOTPEnabled {
 		t.Fatalf("existing TOTP: %+v %v %v", u, enrolled, err)
 	}
+	// So is one with a passkey, whose recovery codes stay valid.
+	c := mkUser(t, s, "cas")
+	_, issued, err := s.AddPasskey(ctx, c.UserID, "", newKey("Phone", "cred-c"), 5, []string{"kept"})
+	if err != nil || !issued {
+		t.Fatalf("passkey: issued %v, %v", issued, err)
+	}
+	noErr(t, s.IssueVerifyToken(ctx, c.UserID, "t3", "", clk.t.Add(time.Hour)))
+	u, enrolled, err = s.VerifyEmail(ctx, "t3", true, []string{"replaced"})
+	if err != nil || enrolled || u.EmailOTPEnabled || !u.EmailVerified {
+		t.Fatalf("existing passkey: %+v %v %v", u, enrolled, err)
+	}
+	noErr(t, s.UseRecoveryCode(ctx, c.UserID, "kept"))
 }
 
 func TestEnableEmailOTPNeedsVerifiedEmailAndExcludesTOTP(t *testing.T) {

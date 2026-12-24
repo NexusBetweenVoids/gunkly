@@ -43,6 +43,7 @@ const (
 	AuditHouseholdSettings   = "household_settings"
 	AuditChoreDelete         = "chore_delete"
 	AuditChoreSkip           = "chore_skip"
+	AuditChoreSkipUndo       = "chore_skip_undo"
 	AuditCompletionRevert    = "completion_revert"
 	AuditTokenCreate         = "token_create"
 	AuditTokenRevoke         = "token_revoke"

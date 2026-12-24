@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { href } from '../lib/base';
   import AiSuggest, { type Suggestion } from '../components/AiSuggest.svelte';
   import Alert from '../components/Alert.svelte';
   import Button from '../components/Button.svelte';
+  import Confirm from '../components/Confirm.svelte';
   import Field from '../components/Field.svelte';
   import Icon from '../components/Icon.svelte';
   import ReminderEditor from '../components/ReminderEditor.svelte';
@@ -10,12 +10,13 @@
   import Select from '../components/Select.svelte';
   import Sheet from '../components/Sheet.svelte';
   import { api } from '../lib/api';
-  import { addDays, fmt, householdToday, initials } from '../lib/dates';
+  import { addDays, clock, fmt, householdToday, initials } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { t, type Key } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { everyText, inYears, nameOf, UNIT, type Interval, type Unit } from '../lib/names';
   import { DEFAULT_MINUTE, derive, hm, PRESET_REMINDERS, toMinute } from '../lib/reminders';
-  import { navigate } from '../lib/router.svelte';
+  import { guardLeave, returnTo } from '../lib/router.svelte';
   import { DAYS, describe, fromRRule, monthName, newRule, nextDate, nextInterval, nthKey, representable, toRRule, type Rule } from '../lib/rrule';
   import { app, currentHousehold } from '../lib/session.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -33,6 +34,8 @@
   let members = $state<Member[]>([]);
   let templates = $state<Template[]>([]);
   let loaded = $state(false);
+  let unread = $state(false); // the chore to edit could not be read in full: saving would overwrite what is missing
+  let createdId = ''; // the new chore, once saved: another try after a later step failed goes on with it
   let name = $state('');
   let areaId = $state('');
   let newArea = $state('');
@@ -146,7 +149,7 @@
   // 12, 24, ... months open as 1, 2, ... years.
   function setEvery(i: Interval): void {
     const v = inYears(i);
-    [n, unit] = [v.every, v.unit];
+    [n, unit, onDays, monthOn] = [v.every, v.unit, [], 'any'];
   }
 
   function applyChore(c: Chore): void {
@@ -160,7 +163,7 @@
     link = c.link;
     reminder = c.reminderPreset;
     anchor = c.schedule.anchor ?? 'from_completion';
-    if (c.schedule.interval) setEvery(c.schedule.interval);
+    setEvery(c.schedule.interval ?? { every: 1, unit: 'week' });
     if (c.schedule.type === 'rrule') {
       rule = fromRRule(c.schedule.rrule ?? '');
       rawRule = representable(c.schedule.rrule ?? '') ? '' : (c.schedule.rrule ?? '');
@@ -201,13 +204,16 @@
 
   async function load(): Promise<void> {
     try {
-      const [a, m, tp, c] = await Promise.all([
+      const [a, m, tp, c, now] = await Promise.all([
         areasOn ? api<Area[]>('GET', `${base}/areas`) : Promise.resolve([] as Area[]),
         api<Member[]>('GET', `${base}/members`),
         id ? Promise.resolve([] as Template[]) : api<Template[]>('GET', '/templates'),
         id ? api<Chore>('GET', `${base}/chores/${id}`) : Promise.resolve(null),
+        id ? [] : api<Chore[]>('GET', `${base}/chores`).catch(() => [] as Chore[]), // only to leave out suggestions
       ]);
-      [areas, members, templates] = [a, m.filter((x) => x.role !== 'guest'), tp];
+      const have = new Set(now.map((x) => x.name.trim().toLowerCase()));
+      [areas, members] = [a, m.filter((x) => x.role !== 'guest')];
+      templates = tp.filter((x) => !have.has(nameOf('template', x.key).toLowerCase()));
       if (!c) assignees = rememberedAssignees().filter((u) => members.some((x) => x.userId === u));
       if (c) {
         applyChore(c);
@@ -222,7 +228,9 @@
       }
     } catch (x) {
       err = failure(x).message;
+      unread = !!id;
     }
+    untouched = form;
     loaded = true;
   }
   void load();
@@ -280,6 +288,16 @@
     return { due, then: nextInterval(months().every, months().unit, due, due, day) };
   });
 
+  // Leaving with something filled in or changed asks first; closing the tab is asked by the browser.
+  const form = $derived(JSON.stringify([name, areaId, newArea, assignees, rotation, onlyTurn, firstDue, scheduleKey, anchor, reminder, customRem, remTime, notes, link]));
+  let untouched = $state.raw('');
+  const dirty = $derived(loaded && !unread && form !== untouched);
+  let leaving = $state.raw<(() => void) | null>(null);
+  $effect(() => {
+    guardLeave(dirty ? (go) => (leaving = go) : null);
+    return () => guardLeave(null);
+  });
+
   async function submit(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     err = linkErr = '';
@@ -291,7 +309,14 @@
     busy = true;
     try {
       let area: string | null = areaId || null;
-      if (areasOn && areaId === '__new') area = newArea.trim() ? (await api<Area>('POST', `${base}/areas`, { name: newArea.trim() })).id : null;
+      if (areasOn && areaId === '__new') {
+        area = null;
+        if (newArea.trim()) {
+          const a = await api<Area>('POST', `${base}/areas`, { name: newArea.trim() });
+          [areas, areaId, newArea, area] = [[...areas, a], a.id, '', a.id];
+        }
+      }
+      const known = id || createdId;
       const recurring = repeat !== 'none';
       const custom = reminder === 'custom';
       const sendTime = !custom && showTime && !!remTime && (remTouched || remStored);
@@ -300,10 +325,11 @@
         rotation: takesTurns, advanceOn: onlyTurn ? 'assignee' : 'any',
         kind: recurring ? 'recurring' : 'oneoff',
         schedule: schedule(),
-        reminderPreset: custom ? (id ? null : '') : reminder,
+        reminderPreset: custom ? (known ? null : '') : reminder,
         ...(sendTime ? { reminderTime: remTime } : {}),
       };
-      const c = id ? await api<Chore>('PUT', `${base}/chores/${id}`, body) : await api<Chore>('POST', `${base}/chores`, body);
+      const c = known ? await api<Chore>('PUT', `${base}/chores/${known}`, body) : await api<Chore>('POST', `${base}/chores`, body);
+      createdId = c.id;
       if (custom) {
         const reminders = customRem.map((r) => ({ ...r, days: r.kind === 'on' ? 0 : Math.max(1, r.days) }));
         await api('PUT', `${base}/chores/${c.id}/reminders`, { reminders });
@@ -316,7 +342,8 @@
         }
       }
       toast(t('common.saved'));
-      navigate(`/chores/${c.id}`);
+      guardLeave(null);
+      returnTo(`/chores/${c.id}`);
     } catch (x) {
       err = failure(x).message;
     } finally {
@@ -394,10 +421,28 @@
   }
 </script>
 
+<svelte:window onbeforeunload={(e) => { if (dirty) e.preventDefault(); }} />
+
+<Confirm
+  open={!!leaving}
+  title={t('chore.discardTitle')}
+  message={t('chore.discardBody')}
+  confirmLabel={t('chore.discard')}
+  cancelLabel={t('chore.keepEditing')}
+  onconfirm={() => {
+    const go = leaving;
+    leaving = null;
+    go?.();
+  }}
+  oncancel={() => (leaving = null)}
+/>
+
 <section class="card narrow">
-  <h1>{id ? t('chore.edit') : t('chore.add')}</h1>
+  <h1 use:pageTitle={id ? t('chore.edit') : t('chore.add')}>{id ? t('chore.edit') : t('chore.add')}</h1>
   {#if !loaded}
     <p role="status" class="muted">{t('common.loading')}</p>
+  {:else if unread}
+    <Alert message={err} />
   {:else}
     <form class="stack" id="chore-form" onsubmit={submit}>
       <div class="field">
@@ -429,7 +474,7 @@
             {#each members as m (m.userId)}
               <label class="pill">
                 <input type="checkbox" class="cover" checked={assignees.includes(m.userId)} onchange={() => toggle(m.userId)} />
-                <span class="avatar" aria-hidden="true">{initials(m.displayName)}</span>
+                <span class="avatar" aria-hidden="true">{initials(m.displayName, members.map((x) => x.displayName))}</span>
                 <span>{m.displayName}</span>
               </label>
             {/each}
@@ -471,7 +516,7 @@
           <span class="ico rem"><Icon name="bell" /></span>
           <span class="txt">
             <span class="visually-hidden">{t('chore.reminders')}:</span><strong>{reminderName(reminder)}</strong>
-            {#if showTime && remTime}<span class="sub">{t('chore.remindAtShort', { time: remTime })}</span>{/if}
+            {#if showTime && remTime}<span class="sub">{t('chore.remindAtShort', { time: clock(toMinute(remTime)) })}</span>{/if}
           </span>
           <Icon name="chevron" />
         </button>
@@ -493,7 +538,7 @@
       <div aria-live="polite"><Alert message={err} /></div>
       <div class="row">
         <Button type="submit" {busy}>{t('common.save')}</Button>
-        <a class="btn btn-quiet" href={href(id ? `/chores/${id}` : '/')}>{t('common.cancel')}</a>
+        <Button variant="quiet" onclick={() => returnTo(id ? `/chores/${id}` : '/')}>{t('common.cancel')}</Button>
       </div>
     </form>
   {/if}

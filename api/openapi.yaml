@@ -1102,6 +1102,19 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409": {description: "Archived, or no further occurrence (conflict, no_next_occurrence)"}
+  /households/{hh}/chores/{chore}/skip/revert:
+    parameters: [{$ref: "#/components/parameters/hh"}, {$ref: "#/components/parameters/chore"}]
+    post:
+      security: [{cookieAuth: []}, {bearerAuth: [chores:complete]}]
+      tags: [chores]
+      summary: Undo a skip (member); puts back the due date from before it; audited
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [dueDate], properties: {dueDate: {type: string, format: date, description: "The chore's due date before the skip"}}}}}}
+      responses:
+        "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Chore"}}}}
+        "400": {$ref: "#/components/responses/Invalid"}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "409": {description: "Archived, or skipping from that date does not lead to the current one (conflict)"}
   /households/{hh}/chores/{chore}/pause:
     parameters: [{$ref: "#/components/parameters/hh"}, {$ref: "#/components/parameters/chore"}]
     post:

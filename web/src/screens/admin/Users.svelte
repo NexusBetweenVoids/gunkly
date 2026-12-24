@@ -7,7 +7,7 @@
   import Field from '../../components/Field.svelte';
   import { api } from '../../lib/api';
   import { copyText } from '../../lib/clip';
-  import { failure } from '../../lib/errors';
+  import { failure, fieldOf, focusInvalid, type Failure } from '../../lib/errors';
   import { href } from '../../lib/base';
   import { formatDate, t } from '../../lib/i18n';
   import { app } from '../../lib/session.svelte';
@@ -45,10 +45,10 @@
   let isAdmin = $state(false);
   let creating = $state(false);
   let busy = $state(false);
-  let cerr = $state({ code: '', message: '' });
+  let cerr = $state<Failure>({ code: '', message: '' });
+  const on = (field: string) => (fieldOf(cerr) === field ? cerr.message : '');
   let resetFor = $state<U | null>(null);
   let newPassword = $state('');
-  const pwCodes = ['password_too_short', 'password_too_long', 'password_invalid'];
 
   type Preview = { deleteHouseholds: { id: string; name: string }[]; transfers: { id: string; name: string; newOwner: string }[]; canDelete: boolean };
   let deleteFor = $state<U | null>(null);
@@ -114,6 +114,7 @@
       await load();
     } catch (x) {
       cerr = failure(x);
+      focusInvalid(document.getElementById('create-user')!);
     } finally {
       busy = false;
     }
@@ -198,12 +199,12 @@
   {#if creating}
     <h3 class="mt-lg">{t('admin.createUser')}</h3>
     <form class="stack" id="create-user" onsubmit={create}>
-      <Field label={t('field.displayName')} bind:value={displayName} required maxlength={100} />
-      <Field label={t('field.username')} hint={t('field.usernameHint')} bind:value={username} autocapitalize="none" spellcheck="false" required />
-      <Field label={t('field.emailOptional')} type="email" bind:value={email} />
-      <Field label={t('admin.tempPassword')} type="password" bind:value={password} autocomplete="new-password" required error={pwCodes.includes(cerr.code) ? cerr.message : ''} />
+      <Field label={t('field.displayName')} bind:value={displayName} required maxlength={100} error={on('displayName')} />
+      <Field label={t('field.username')} hint={t('field.usernameHint')} bind:value={username} autocapitalize="none" spellcheck="false" required error={on('username')} />
+      <Field label={t('field.emailOptional')} type="email" bind:value={email} error={on('email')} />
+      <Field label={t('admin.tempPassword')} type="password" bind:value={password} autocomplete="new-password" required error={on('password')} />
       <label class="check"><input type="checkbox" bind:checked={isAdmin} />{t('admin.makeAdmin')}</label>
-      {#if !pwCodes.includes(cerr.code)}<Alert message={cerr.message} />{/if}
+      {#if !fieldOf(cerr)}<Alert message={cerr.message} />{/if}
       <div class="actions">
         <Button type="submit" {busy}>{t('admin.create')}</Button>
         <Button variant="quiet" onclick={() => ((creating = false), (cerr = { code: '', message: '' }))}>{t('common.cancel')}</Button>

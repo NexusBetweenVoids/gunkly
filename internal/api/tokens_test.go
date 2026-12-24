@@ -232,6 +232,7 @@ var tokenRoutes = map[string]string{
 	"POST /api/v1/households/{hh}/chores/{chore}/complete":                        scComplete,
 	"POST /api/v1/households/{hh}/chores/{chore}/snooze":                          scComplete,
 	"POST /api/v1/households/{hh}/chores/{chore}/skip":                            scComplete,
+	"POST /api/v1/households/{hh}/chores/{chore}/skip/revert":                     scComplete,
 	"POST /api/v1/households/{hh}/chores/{chore}/pause":                           scComplete,
 	"POST /api/v1/households/{hh}/chores/{chore}/resume":                          scComplete,
 	"POST /api/v1/households/{hh}/chores/{chore}/completions/{completion}/revert": scComplete,

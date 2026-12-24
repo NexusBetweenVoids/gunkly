@@ -2,8 +2,12 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"time"
+
+	"github.com/NexusBetweenVoids/gunkly/internal/db"
+	"github.com/NexusBetweenVoids/gunkly/internal/schedule"
 )
 
 // HouseholdUpdate changes household settings; nil fields are unchanged.
@@ -58,7 +62,7 @@ func (s *Store) UpdateHousehold(ctx context.Context, a Actor, householdID string
 			}
 		}
 		if u.Timezone != nil {
-			if err := t.execOne(ctx, "UPDATE households SET timezone = ? WHERE id = ?", *u.Timezone, householdID); err != nil {
+			if err := t.changeZone(ctx, householdID, *u.Timezone); err != nil {
 				return err
 			}
 		}
@@ -98,4 +102,74 @@ func (s *Store) UpdateHousehold(ctx context.Context, a Actor, householdID string
 		return err
 	})
 	return h, err
+}
+
+// changeZone sets the household's time zone. Chores are due, and pauses end, at
+// local midnight, so the stored instants move with the zone; the dates stay.
+// Mark-done links keep working: they follow their occurrence.
+func (t *tx) changeZone(ctx context.Context, householdID, zone string) error {
+	var old string
+	if err := t.queryRow(ctx, "SELECT timezone FROM households WHERE id = ?", householdID).Scan(&old); err != nil {
+		return notFound(err)
+	}
+	if old == zone {
+		return nil
+	}
+	from, err := time.LoadLocation(old)
+	if err != nil {
+		return err
+	}
+	to, err := time.LoadLocation(zone)
+	if err != nil {
+		return err
+	}
+	if err := t.execOne(ctx, "UPDATE households SET timezone = ? WHERE id = ?", zone, householdID); err != nil {
+		return err
+	}
+	type row struct {
+		id, due     string
+		next, pause sql.NullInt64
+	}
+	q := "SELECT id, due_date, next_due, paused_until FROM chores WHERE household_id = ? ORDER BY id"
+	if t.d == db.Postgres {
+		q += " FOR UPDATE" // see lockChore
+	}
+	var chores []row
+	err = func() error {
+		rows, err := t.query(ctx, q, householdID)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r row
+			if err := rows.Scan(&r.id, &r.due, &r.next, &r.pause); err != nil {
+				return err
+			}
+			chores = append(chores, r)
+		}
+		return rows.Err()
+	}()
+	if err != nil {
+		return err
+	}
+	for _, r := range chores {
+		next, pause := r.next, r.pause
+		if d, err := schedule.ParseDate(r.due); err == nil && next.Valid {
+			next.Int64 = OccurrenceInstant(d, to).UnixMilli()
+		}
+		if pause.Valid {
+			pause.Int64 = OccurrenceInstant(schedule.DateOf(time.UnixMilli(pause.Int64), from), to).UnixMilli()
+		}
+		if next == r.next && pause == r.pause {
+			continue
+		}
+		if _, err := t.exec(ctx, "UPDATE chores SET next_due = ?, paused_until = ? WHERE id = ?", next, pause, r.id); err != nil {
+			return err
+		}
+		if _, err := t.exec(ctx, "UPDATE mark_done_tokens SET occurrence_due = ? WHERE chore_id = ? AND occurrence_due = ?", next, r.id, r.next); err != nil {
+			return err
+		}
+	}
+	return nil
 }

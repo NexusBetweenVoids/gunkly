@@ -156,6 +156,26 @@ func (s *Server) skipChore(w http.ResponseWriter, r *http.Request, c *call) erro
 	return s.respondChore(w, r, c, ch)
 }
 
+// undoSkip puts back the due date a chore had before the last skip.
+func (s *Server) undoSkip(w http.ResponseWriter, r *http.Request, c *call) error {
+	var in struct {
+		DueDate string `json:"dueDate"`
+	}
+	if err := decode(r, &in); err != nil {
+		return err
+	}
+	due, err := schedule.ParseDate(in.DueDate)
+	if err != nil {
+		return errInvalid
+	}
+	ch, err := s.st.UndoSkip(r.Context(), c.actor(), c.hh, r.PathValue("chore"), due)
+	if err != nil {
+		return err
+	}
+	s.audit(r.Context(), c, c.user.ID, store.AuditChoreSkipUndo, c.hh, map[string]string{"chore": ch.ID})
+	return s.respondChore(w, r, c, ch)
+}
+
 // pauseChore pauses until a local date (reminders resume at the start of that
 // day) or, without a date, indefinitely.
 func (s *Server) pauseChore(w http.ResponseWriter, r *http.Request, c *call) error {

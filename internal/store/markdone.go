@@ -44,8 +44,10 @@ func RuleOf(c Chore) (schedule.Rule, error) {
 		iv.Unit = schedule.Weeks
 	case "month":
 		iv.Unit = schedule.Months
-		if fd, err := schedule.ParseDate(c.FirstDue); err == nil {
-			iv.AnchorDay = fd.Day // keep the 31st across short months
+		// Keep the 31st across short months. Counted from completion, the day
+		// it was last done sets the day instead, not the first due date.
+		if fd, err := schedule.ParseDate(c.FirstDue); err == nil && c.Anchor != AnchorFromCompletion {
+			iv.AnchorDay = fd.Day
 		}
 	default:
 		return nil, ErrInvalid

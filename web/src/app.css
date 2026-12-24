@@ -137,6 +137,11 @@ button,
   overflow-wrap: break-word;
 }
 
+/* A page's title takes the focus after navigation (lib/page); it is no control, so no ring. */
+h1:focus-visible {
+  outline: none;
+}
+
 a {
   color: var(--accent);
 }
@@ -311,7 +316,8 @@ input[aria-invalid="true"] {
   margin: 0;
   flex: none;
 }
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: default;
 }
@@ -458,8 +464,11 @@ dialog::backdrop {
   pointer-events: auto;
   background: var(--text);
   color: var(--bg);
-  padding-block: 10px;
-  padding-inline: 18px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding-block: 2px;
+  padding-inline: 18px 4px;
   border-radius: var(--radius);
   box-shadow: var(--shadow);
 }
@@ -514,6 +523,11 @@ fieldset {
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
+}
+.toast-close {
+  margin-inline-start: 0;
+  font-size: 1.25rem;
+  text-decoration: none;
 }
 textarea {
   inline-size: 100%;

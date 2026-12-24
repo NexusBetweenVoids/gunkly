@@ -6,6 +6,7 @@
   import { api } from '../lib/api';
   import { failure } from '../lib/errors';
   import { t } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { adopt, announceAccountChange, app, refreshMe } from '../lib/session.svelte';
   import type { SessionView } from '../lib/types';
@@ -62,7 +63,7 @@
 </script>
 
 <section class="card narrow stack auth">
-  <h1>{t('verifyEmail.title')}</h1>
+  <h1 use:pageTitle={t('verifyEmail.title')}>{t('verifyEmail.title')}</h1>
   {#if phase === 'working'}
     <p role="status" class="muted">{t('verifyEmail.working')}</p>
   {:else if phase === 'offer'}

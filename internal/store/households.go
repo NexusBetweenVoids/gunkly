@@ -193,8 +193,8 @@ func (s *Store) AddMember(ctx context.Context, a Actor, householdID, userID stri
 }
 
 // ChangeRole changes a member's role. Owner only. The last owner cannot be
-// demoted (ErrConflict). Downgrading to guest invalidates the member's
-// mark-done links for this household.
+// demoted (ErrConflict). Downgrading to guest takes the member off every chore
+// of this household and invalidates their mark-done links for it.
 func (s *Store) ChangeRole(ctx context.Context, a Actor, householdID, userID string, role Role) error {
 	if !role.Valid() {
 		return ErrInvalid
@@ -221,7 +221,12 @@ func (s *Store) ChangeRole(ctx context.Context, a Actor, householdID, userID str
 			return err
 		}
 		if role == RoleGuest {
+			// Guests cannot be assigned chores.
 			if err := t.leaveRotations(ctx, householdID, userID); err != nil {
+				return err
+			}
+			if _, err := t.exec(ctx, "DELETE FROM chore_assignees WHERE user_id = ? AND chore_id IN (SELECT id FROM chores WHERE household_id = ?)",
+				userID, householdID); err != nil {
 				return err
 			}
 			return t.dropMemberTokens(ctx, householdID, userID)

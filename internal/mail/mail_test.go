@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/textproto"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -32,6 +33,7 @@ type fakeSMTP struct {
 	got      chan received
 	tlsConf  *tls.Config // implicit TLS when implicit, STARTTLS offer otherwise (nil: none)
 	implicit bool
+	rudeQuit atomic.Bool // close the connection on QUIT without an answer
 }
 
 func startSMTP(t *testing.T, tlsConf *tls.Config, implicit bool) *fakeSMTP {
@@ -98,6 +100,9 @@ func (f *fakeSMTP) serve(c net.Conn) {
 			_ = tp.PrintfLine("250 queued")
 			f.got <- r
 		case cmd == "QUIT":
+			if f.rudeQuit.Load() {
+				return
+			}
 			_ = tp.PrintfLine("221 bye")
 			return
 		default:
@@ -266,4 +271,14 @@ func TestSanitising(t *testing.T) {
 	if got := cleanBody("a\r\nb\rc\x07d\u2066e\tf\n"); got != "a\nb\ncde\tf\n" {
 		t.Errorf("cleanBody = %q", got)
 	}
+}
+
+// Once the server has accepted the message, a failed QUIT is not a failed send.
+func TestSendIgnoresFailedQuit(t *testing.T) {
+	f := startSMTP(t, nil, false)
+	f.rudeQuit.Store(true)
+	if err := sender(f, "none").Send(context.Background(), Message{To: "ann@example.org", Subject: "Hi", Body: "Hello"}); err != nil {
+		t.Fatalf("accepted message reported as failed: %v", err)
+	}
+	wait(t, f)
 }

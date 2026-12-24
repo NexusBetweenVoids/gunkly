@@ -4,19 +4,21 @@
   // pick a few starter chores, invite someone. Every step after the household can be skipped, and
   // everything can be changed later in the normal screens. Run again (Settings, Profile) by someone
   // who already has a household: the household step offers theirs, starter chores already there
-  // are left out, and the invite step only shows for owners.
+  // are left out, and the invite step only shows for owners. Someone who joined through an invite
+  // (?joined) gets the reminders step only: the rest is set up already.
   import Alert from '../components/Alert.svelte';
   import Button from '../components/Button.svelte';
   import Field from '../components/Field.svelte';
+  import InviteLink from '../components/InviteLink.svelte';
   import TimeZone from '../components/TimeZone.svelte';
   import Passkeys from './account/Passkeys.svelte';
   import Totp from './account/Totp.svelte';
   import { api } from '../lib/api';
-  import { copyText } from '../lib/clip';
   import { addDays, householdToday } from '../lib/dates';
   import { failure } from '../lib/errors';
   import { t, type Key } from '../lib/i18n';
   import { everyText, nameOf } from '../lib/names';
+  import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { app, currentHousehold, refreshHouseholds, selectHousehold } from '../lib/session.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -30,10 +32,12 @@
   // Households this person can add chores to (a guest cannot), offered when running the setup again.
   const usable = app.households.filter((h) => h.role !== 'guest');
   const again = usable.length > 0;
+  const cur = currentHousehold();
+  const joined = new URLSearchParams(location.search).has('joined') && !!cur;
   let hh = $state<Household | null>(null);
   // Only owners can invite: for a household of someone else's, that step is left out.
   const canInvite = $derived(!hh || hh.role === 'owner');
-  const steps = $derived<Step[]>([
+  const steps = $derived<Step[]>(joined ? ['reminders'] : [
     ...(app.instance.hostedMode ? (['verify'] as Step[]) : []),
     'household',
     'chores',
@@ -41,11 +45,11 @@
     ...(canInvite ? (['invite'] as Step[]) : []),
     'secure',
   ]);
-  let step = $state<Step>('household');
+  let step = $state<Step>(joined ? 'reminders' : 'household');
   $effect(() => {
     if (step === 'verify' && !needsVerify) step = 'household';
   });
-  if (app.instance.hostedMode && app.user?.email && !app.user.emailVerified) step = 'verify';
+  if (!joined && app.instance.hostedMode && app.user?.email && !app.user.emailVerified) step = 'verify';
   const LABELS: Record<Step, Key> = {
     verify: 'welcome.step.verify', household: 'welcome.step.household', chores: 'welcome.step.chores', reminders: 'welcome.step.reminders', invite: 'welcome.step.invite', secure: 'welcome.step.secure',
   };
@@ -72,7 +76,6 @@
   let timezone = $state(localZone);
   let areas = $state(false); // opt-in: grouping by area is something to choose, not a default
   let tzErr = $state('');
-  const cur = currentHousehold();
   let choice = $state(again ? (cur && usable.some((h) => h.id === cur.id) ? cur.id : usable[0].id) : 'new');
 
   async function createHousehold(e: SubmitEvent): Promise<void> {
@@ -91,7 +94,7 @@
     if (tzErr) return;
     busy = true;
     try {
-      hh = await api<Household>('POST', '/households', { name: name.trim(), timezone, areasEnabled: areas, starterAreas: areas });
+      hh ??= await api<Household>('POST', '/households', { name: name.trim(), timezone, areasEnabled: areas, starterAreas: areas });
       await refreshHouseholds(hh.id);
       selectHousehold(hh.id);
       step = 'chores';
@@ -130,6 +133,7 @@
   const toggle = (key: string) => (picked = picked.includes(key) ? picked.filter((k) => k !== key) : [...picked, key]);
   const every = (tp: Template) => everyText(tp.interval);
 
+  const added = new Set<string>(); // templates already saved: another try after an error goes on with the rest
   async function addChores(): Promise<void> {
     if (!hh) return;
     busy = true;
@@ -140,6 +144,7 @@
       const chosen = templates.filter((tp) => picked.includes(tp.key));
       // Spread the first due dates over the coming week, so not everything is due today.
       for (const [i, tp] of chosen.entries()) {
+        if (added.has(tp.key)) continue;
         const periodDays = tp.interval.every * (tp.interval.unit === 'day' ? 1 : tp.interval.unit === 'week' ? 7 : 30);
         const area = areaList.find((a) => a.name.toLowerCase() === nameOf('area', tp.area).toLowerCase());
         await api('POST', `/households/${hh.id}/chores`, {
@@ -149,6 +154,7 @@
           ...(area ? { areaId: area.id } : {}),
           schedule: { type: 'interval', interval: tp.interval, firstDue: addDays(today, Math.min(i % 7, periodDays - 1)) },
         });
+        added.add(tp.key);
       }
       if (chosen.length) toast(t('welcome.choresAdded', { count: chosen.length }));
       afterChores();
@@ -160,17 +166,21 @@
   }
 
   const afterChores = () => (step = 'reminders');
-  const afterReminders = () => (step = canInvite ? 'invite' : 'secure');
+  const afterReminders = () => (joined ? finish() : (step = canInvite ? 'invite' : 'secure'));
 
   // Step: reminders. Without this, a new account gets none until someone finds Settings, Notifications.
-  // Email is ticked when the address is confirmed; this device where the browser can do push.
+  // Email is ticked when the address is confirmed; without it this device, where the browser can do push
+  // and nobody said no to it yet.
   const emailPossible = $derived(app.instance.emailEnabled && !!app.user?.email && !!app.user.emailVerified);
   let wantEmail = $state(!!(app.instance.emailEnabled && app.user?.email && app.user.emailVerified) || !!app.user?.emailReminders);
   let wantPush = $state(false);
   let push = $state<typeof import('../lib/push') | null>(null);
   $effect(() => {
     // Loaded ahead, so the permission prompt can open straight from the tap (iOS needs that).
-    if (step === 'reminders' && !push) void import('../lib/push').then((m) => (push = m));
+    if (step === 'reminders' && !push) void import('../lib/push').then((m) => {
+      push = m;
+      wantPush = !emailPossible && pushPossible && Notification.permission !== 'denied';
+    });
   });
   const pushPossible = $derived(!!push && push.pushSupported() && !push.iosNeedsHomeScreen());
   async function saveReminders(): Promise<void> {
@@ -182,6 +192,7 @@
       afterReminders();
     } catch (x) {
       err = push && x instanceof DOMException ? push.pushError(x) : failure(x).message;
+      wantPush = false; // the next tap goes on without it
     } finally {
       busy = false;
     }
@@ -189,7 +200,6 @@
 
   // Step: invite.
   let link = $state('');
-  const canShare = typeof navigator !== 'undefined' && 'share' in navigator;
   async function makeInvite(): Promise<void> {
     if (!hh) return;
     busy = true;
@@ -203,28 +213,22 @@
       busy = false;
     }
   }
-  async function share(): Promise<void> {
-    try {
-      await navigator.share({ title: t('welcome.shareTitle'), text: t('welcome.shareText', { household: hh?.name ?? '' }), url: link });
-    } catch {
-      // dismissed or unavailable: the copy button stays
-    }
-  }
+  const title = joined ? t('welcome.joinedTitle', { household: cur?.name ?? '' }) : t('welcome.title');
   const finish = () => navigate('/', true);
 </script>
 
 <section class="card narrow stack welcome">
   <div>
-    <h1>{t('welcome.title')}</h1>
-    <p class="muted">{again ? t('welcome.introAgain') : t('welcome.intro')}</p>
+    <h1 use:pageTitle={title}>{title}</h1>
+    <p class="muted">{t(joined ? 'welcome.joinedIntro' : again ? 'welcome.introAgain' : 'welcome.intro')}</p>
   </div>
-  <ol class="progress" aria-label={t('welcome.progress')}>
+  {#if !joined}<ol class="progress" aria-label={t('welcome.progress')}>
     {#each steps as s, i (s)}
       <li class:done={steps.indexOf(step) > i} aria-current={s === step ? 'step' : undefined}>
         <span class="dot" aria-hidden="true">{steps.indexOf(step) > i ? '✓' : i + 1}</span><span class="lbl">{t(LABELS[s])}</span>
       </li>
     {/each}
-  </ol>
+  </ol>{/if}
 
   {#if step === 'verify'}
     <div class="stack" aria-live="polite">
@@ -290,13 +294,13 @@
         {#if pushPossible}
           <label class="check"><input type="checkbox" bind:checked={wantPush} />{t('welcome.remindDevice')}</label>
         {/if}
-        {#if !emailPossible && !pushPossible && push}<p class="hint">{t('welcome.remindLater')}</p>{/if}
+        {#if !emailPossible && !pushPossible && push}<p class="hint">{t(push.secure() ? 'welcome.remindLater' : 'welcome.remindHttp')}</p>{/if}
       </div>
-      <p class="hint">{t('welcome.remindChange')}</p>
+      {#if emailPossible || pushPossible}<p class="hint">{t('welcome.remindChange')}</p>{/if}
       <Alert message={err} />
       <div class="actions finish">
-        <Button {busy} onclick={saveReminders}>{t('welcome.next')}</Button>
-        <Button variant="quiet" onclick={afterReminders}>{t('welcome.skip')}</Button>
+        <Button {busy} onclick={saveReminders}>{t(joined ? 'welcome.finish' : 'welcome.next')}</Button>
+        {#if emailPossible || pushPossible}<Button variant="quiet" onclick={afterReminders}>{t('welcome.skip')}</Button>{/if}
       </div>
     </div>
   {:else if step === 'invite'}
@@ -304,12 +308,7 @@
       <h2>{t('welcome.inviteTitle')}</h2>
       <p class="hint">{t('welcome.inviteHint')}</p>
       {#if link}
-        <p class="mono link">{link}</p>
-        <p class="hint">{t('invite.linkOnce')}</p>
-        <div class="actions">
-          {#if canShare}<Button onclick={share}>{t('welcome.share')}</Button>{/if}
-          <Button variant={canShare ? 'quiet' : 'primary'} onclick={() => copyText(link)}>{t('common.copy')}</Button>
-        </div>
+        <InviteLink {link} household={hh?.name ?? ''} />
       {:else}
         <div><Button variant="quiet" {busy} onclick={makeInvite}>{t('welcome.makeInvite')}</Button></div>
       {/if}
@@ -426,11 +425,6 @@
     margin-inline-start: auto;
     font-size: 0.875rem;
     text-align: end;
-  }
-  .link {
-    padding: 10px 12px;
-    border-radius: var(--radius);
-    background: var(--surface-2);
   }
   .finish {
     margin-block-start: 8px;

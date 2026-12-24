@@ -106,7 +106,7 @@ func (s *Server) patchMe(w http.ResponseWriter, r *http.Request, c *call) error 
 	}
 	if in.Username != nil && *in.Username != c.user.Username {
 		if !usernameRE.MatchString(*in.Username) {
-			return errInvalid
+			return invalidAt("username", usernameRule)
 		}
 		p.Username = in.Username
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -99,6 +100,10 @@ type ChoreInput struct {
 	// caller from internal/limits; CreateChore returns ErrLimit when the
 	// household already has that many (archived ones included). 0 = no cap.
 	MaxChores int
+	// BasedOn is the chore an edit was worked out from, whose occurrence, pause
+	// and other kept fields it carries over: UpdateChore returns ErrStale when
+	// the chore has moved on since. nil = not checked.
+	BasedOn *Chore
 }
 
 func (in *ChoreInput) validate() bool {
@@ -375,18 +380,39 @@ func (s *Store) ListChores(ctx context.Context, a Actor, householdID string, inc
 	return out, err
 }
 
+// ErrStale: the chore was completed, snoozed, skipped, paused or edited after
+// the caller read it. It is an ErrConflict.
+var ErrStale = fmt.Errorf("%w: chore changed since it was read", ErrConflict)
+
+// sameState reports whether two readings of a chore agree on everything an edit
+// carries over from the chore it started from (see ChoreInput.BasedOn).
+func (c Chore) sameState(o Chore) bool {
+	return c.DueDate == o.DueDate && c.NextDue.Equal(o.NextDue) &&
+		c.PausedUntil.Equal(o.PausedUntil) && c.PausedIndefinitely == o.PausedIndefinitely &&
+		c.Kind == o.Kind && c.ScheduleType == o.ScheduleType && c.IntervalN == o.IntervalN && c.IntervalUnit == o.IntervalUnit &&
+		c.RRule == o.RRule && c.Anchor == o.Anchor && c.FirstDue == o.FirstDue &&
+		c.AreaID == o.AreaID && c.ReminderPreset == o.ReminderPreset && c.Rotation == o.Rotation && c.RotationAdvance == o.RotationAdvance
+}
+
 // UpdateChore replaces the editable fields. Member or owner. Schedule- or
 // state-affecting changes invalidate outstanding mark-done links; cosmetic
-// edits (name, notes, area, link, assignees) do not.
+// edits (name, notes, area, link, assignees) do not. ErrStale if in.BasedOn no
+// longer matches the chore's schedule state: read it again and retry.
 func (s *Store) UpdateChore(ctx context.Context, a Actor, householdID, choreID string, in ChoreInput) (Chore, error) {
 	if !in.validate() {
 		return Chore{}, ErrInvalid
 	}
 	var c Chore
 	err := s.write(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
+		if err := t.lockChore(ctx, householdID, choreID); err != nil {
+			return err
+		}
 		old, err := t.chore(ctx, householdID, choreID)
 		if err != nil {
 			return err
+		}
+		if in.BasedOn != nil && !in.BasedOn.sameState(old) {
+			return ErrStale
 		}
 		if err := t.checkRefs(ctx, householdID, &in); err != nil {
 			return err

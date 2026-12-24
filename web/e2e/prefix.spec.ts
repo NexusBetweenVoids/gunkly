@@ -21,12 +21,12 @@ test('core flows work under a path prefix', async ({ page, request }) => {
   await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Skip the rest' }).click();
   await page.getByRole('button', { name: 'Finish' }).click();
-  await expect(page).toHaveURL(`${base}/households/new`);
+  await expect(page).toHaveURL(`${base}/welcome`);
 
   // Household, then a chore, done from Home.
   await page.getByLabel('Household name').fill('Prefix Flat');
   await page.getByRole('button', { name: 'Create household' }).click();
-  await expect(page).toHaveURL(`${base}/settings/household`);
+  await expect(page.getByRole('heading', { name: 'Pick a few chores to start with' })).toBeVisible();
   await page.goto(`${base}/chores/new`);
   await page.getByLabel('Name').fill('Sweep the porch');
   await page.getByRole('button', { name: 'Save' }).click();

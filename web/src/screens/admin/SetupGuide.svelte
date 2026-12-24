@@ -4,6 +4,7 @@
   // in Administration, so everything set here can be changed there later.
   import Button from '../../components/Button.svelte';
   import { t, type Key } from '../../lib/i18n';
+  import { pageTitle } from '../../lib/page';
   import { navigate } from '../../lib/router.svelte';
   import { app } from '../../lib/session.svelte';
   import Ai from './Ai.svelte';
@@ -51,7 +52,7 @@
       {#each steps as s, n (s.id)}<li class:on={n <= i}></li>{/each}
     </ol>
   </div>
-  <h1 id="guide-title" tabindex="-1">{t(step.title)}</h1>
+  <h1 id="guide-title" use:pageTitle={t(step.title)}>{t(step.title)}</h1>
   <p>{t(step.intro)}</p>
 </section>
 
@@ -89,7 +90,7 @@
   {:else}
     <section class="card">
       <ul class="stack-sm">
-        <li><a href={href('/households/new')}>{t('guide.doneHousehold')}</a></li>
+        <li><a href={href('/welcome')}>{t('guide.doneHousehold')}</a></li>
         <li><a href={href('/admin/users')}>{t('guide.doneUsers')}</a></li>
         <li><a href={href('/admin')}>{t('guide.doneAdmin')}</a></li>
       </ul>
@@ -99,7 +100,7 @@
   <div class="nav">
     {#if i > 0}<Button variant="quiet" onclick={() => go(i - 1)}>{t('guide.back')}</Button>{/if}
     {#if step.id === 'done'}
-      <Button onclick={() => navigate(app.households.length ? '/' : '/households/new')}>{t('guide.finish')}</Button>
+      <Button onclick={() => navigate(app.households.length ? '/' : '/welcome')}>{t('guide.finish')}</Button>
     {:else}
       <Button variant="quiet" onclick={() => go(steps.length - 1)}>{t('guide.skipAll')}</Button>
       <Button onclick={() => go(i + 1)}>{t('guide.next')}</Button>

@@ -6,6 +6,7 @@
   import { api } from '../lib/api';
   import { failure } from '../lib/errors';
   import { t } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { app, clearSession } from '../lib/session.svelte';
   import { toast } from '../lib/toast.svelte';
@@ -45,7 +46,7 @@
 </script>
 
 <section class="card narrow auth">
-  <h1>{passkeys ? t('reset.doneTitle') : t('reset.title')}</h1>
+  <h1 use:pageTitle={passkeys ? t('reset.doneTitle') : t('reset.title')}>{passkeys ? t('reset.doneTitle') : t('reset.title')}</h1>
   {#if passkeys}
     <p role="status">{t('reset.passkeys', { count: passkeys })}</p>
     <Button onclick={() => navigate('/signin', true)}>{t('signIn.title')}</Button>

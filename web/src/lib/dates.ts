@@ -46,5 +46,20 @@ export function dueText(due: string): string {
   return n < 7 ? fmt(due, { weekday: 'long' }) : fmt(due);
 }
 
-export const initials = (name: string): string =>
-  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => [...w][0]).join('').toUpperCase();
+const cut = (word: string | undefined, n: number): string => [...(word ?? '')].slice(0, n).join('');
+const upper = (s: string): string => cut(s, 1).toUpperCase() + s.slice(cut(s, 1).length);
+// From short to long: "A", then "An", "Ann", or "ASm" (Anna Smith).
+const SHORT: ((w: string[]) => string)[] = [
+  (w) => (cut(w[0], 1) + cut(w[1], 1)).toUpperCase(),
+  (w) => upper(cut(w[0], 2)),
+  (w) => upper(cut(w[0], 3)),
+  (w) => upper(cut(w[0], 1)) + upper(cut(w[1], 2)),
+];
+
+/** Initials for an avatar; longer only when someone else in `among` would get the same. */
+export function initials(name: string, among: string[] = []): string {
+  const words = (s: string) => s.split(/\s+/).filter(Boolean);
+  const others = among.filter((o) => o !== name).map(words);
+  const f = SHORT.find((short) => !others.some((o) => short(o) === short(words(name)))) ?? SHORT[0];
+  return f(words(name));
+}

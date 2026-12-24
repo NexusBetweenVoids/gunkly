@@ -612,6 +612,15 @@ func TestSnoozeSkipPause(t *testing.T) {
 	if !f.audited(t, "m", store.AuditChoreSkip) {
 		t.Fatal("skip not audited")
 	}
+	st, v = f.m.do("POST", f.chore(id)+"/skip/revert", map[string]string{"dueDate": "2026-11-28"})
+	expect(t, st, v, 409, "conflict")
+	st, v = f.m.do("POST", f.chore(id)+"/skip/revert", map[string]string{"dueDate": "2026-11-24"})
+	if st != 200 || str(v, "dueDate") != "2026-11-24" || !f.audited(t, "m", store.AuditChoreSkipUndo) {
+		t.Fatalf("undo skip: %d %v", st, v)
+	}
+	if st, _ = f.m.do("POST", f.chore(id)+"/skip", nil); st != 200 {
+		t.Fatalf("skip again: %d", st)
+	}
 	one := f.mk(t, f.a, oneOffBody("Once", "2026-11-21"))
 	st, v = f.a.do("POST", f.chore(one)+"/skip", nil)
 	expect(t, st, v, 400, "invalid")
@@ -891,12 +900,13 @@ func TestChoreRoutesRejectForeignIDs(t *testing.T) {
 	comp := str(field(v, "completion"), "id")
 	f.a.do("PUT", f.chore(chore)+"/mute", nil)
 	bodies := map[string]any{
-		"PATCH /areas/{area}":           map[string]string{"name": "Pwned"},
-		"PUT /chores/{chore}":           intervalBody("Pwned", "2026-11-21"),
-		"PATCH /chores/{chore}":         map[string]string{"turnUserId": f.hB},
-		"POST /chores/{chore}/snooze":   map[string]string{"until": "2026-12-01"},
-		"POST /chores/{chore}/pause":    map[string]string{"until": "2026-12-01"},
-		"PUT /chores/{chore}/reminders": map[string]any{"preset": "nag"},
+		"PATCH /areas/{area}":              map[string]string{"name": "Pwned"},
+		"PUT /chores/{chore}":              intervalBody("Pwned", "2026-11-21"),
+		"PATCH /chores/{chore}":            map[string]string{"turnUserId": f.hB},
+		"POST /chores/{chore}/snooze":      map[string]string{"until": "2026-12-01"},
+		"POST /chores/{chore}/skip/revert": map[string]string{"dueDate": "2026-11-14"},
+		"POST /chores/{chore}/pause":       map[string]string{"until": "2026-12-01"},
+		"PUT /chores/{chore}/reminders":    map[string]any{"preset": "nag"},
 	}
 	n := 0
 	for _, r := range f.e.srv.routes {

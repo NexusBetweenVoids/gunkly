@@ -55,6 +55,7 @@ const (
 	claimBatch       = 50
 	maxClaimRounds   = 20 // per tick
 	sendTimeout      = 30 * time.Second
+	emailCapWait     = 5 * time.Minute // before an email over the hourly cap is tried again
 	catchUpAfter     = 5 * time.Minute // a gap this long is downtime: one catch-up per chore
 	reminderHorizon  = 366 * 24 * time.Hour
 	retentionEvery   = 24 * time.Hour
@@ -104,6 +105,9 @@ type Worker struct {
 	lastInactive  time.Time
 	outbox        *Outbox // nil = no email
 	webhooksOn    *bool   // the setting as of the last tick; nil before the first
+	// missed holds the chores whose reminders could not be queued, with the start
+	// of the window they missed: the next tick tries them again from there.
+	missed map[string]time.Time
 }
 
 // New returns a Worker for cfg.
@@ -195,6 +199,7 @@ func (w *Worker) release(conn *sql.Conn) {
 
 // lead ticks until ctx ends or the lock connection is lost.
 func (w *Worker) lead(ctx context.Context, conn *sql.Conn) {
+	w.missed = nil // another instance may have led since
 	t := time.NewTicker(w.cfg.Tick)
 	defer t.Stop()
 	mailTick := time.NewTicker(min(MailEvery, w.cfg.Tick))
@@ -310,10 +315,12 @@ func deferQuiet(t time.Time, loc, ploc *time.Location, household, personal sched
 }
 
 // enqueue turns the reminders firing in [from, to) into deliveries. After
-// downtime (catchUp) only the latest missed reminder per chore is kept.
+// downtime (catchUp) only the latest missed reminder per chore is kept. A chore
+// that fails does not hold up the others; the next pass retries it (see missed).
 func (w *Worker) enqueue(ctx context.Context, from, to time.Time, catchUp bool) error {
 	locs := map[string]*time.Location{}
 	quotas := map[string]store.Quota{}
+	missed := map[string]time.Time{}
 	after := ""
 	for {
 		page, err := w.cfg.Store.ReminderChores(ctx, to, to.Add(reminderHorizon), after, 500)
@@ -321,12 +328,18 @@ func (w *Worker) enqueue(ctx context.Context, from, to time.Time, catchUp bool) 
 			return err
 		}
 		if len(page) == 0 {
+			w.missed = missed
 			return nil
 		}
 		for _, c := range page {
 			after = c.ID
-			if err := w.enqueueChore(ctx, c, from, to, catchUp, locs, quotas); err != nil {
+			since, late := from, catchUp
+			if m, ok := w.missed[c.ID]; ok && m.Before(from) {
+				since, late = m, catchUp || to.Sub(m) >= catchUpAfter
+			}
+			if err := w.enqueueChore(ctx, c, since, to, late, locs, quotas); err != nil {
 				w.log.Error("scheduler: enqueue chore", "chore", c.ID, "err", err)
+				missed[c.ID] = since
 			}
 		}
 	}
@@ -593,7 +606,7 @@ const emailKind = "email"
 // deliverEmail sends a reminder to the user's own verified address with the
 // same text and mark-done link as a messaging channel. It respects the
 // instance-wide hourly email cap (limits.EmailsGlobalHour): over it the
-// delivery is retried later like any failed send.
+// delivery waits until there is room, which does not count as a failed attempt.
 func (w *Worker) deliverEmail(ctx context.Context, d store.ClaimedDelivery, fail func(string, bool)) {
 	st := w.cfg.Store
 	log := w.log.With("delivery", d.ID)
@@ -621,7 +634,9 @@ func (w *Worker) deliverEmail(ctx context.Context, d store.ClaimedDelivery, fail
 			return
 		}
 		if n >= capPerHour {
-			fail("email rate limit", true)
+			if err := st.PostponeDelivery(ctx, d.ID, "email rate limit", now.Add(emailCapWait)); err != nil {
+				log.Error("scheduler: postpone email", "err", err)
+			}
 			return
 		}
 	}

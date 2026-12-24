@@ -406,6 +406,7 @@
   "audit.email_otp_disable": "Codes par e-mail désactivés",
   "audit.chore_delete": "Tâche supprimée",
   "audit.chore_skip": "Tâche sautée une fois",
+  "audit.chore_skip_undo": "Saut annulé",
   "audit.completion_revert": "Tâche faite annulée",
   "audit.owner_transfer": "Propriété du foyer transmise",
   "audit.account_delete": "Compte supprimé",

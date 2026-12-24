@@ -7,7 +7,12 @@
     busy?: boolean;
     children: Snippet;
   };
-  let { variant = 'primary', busy = false, type = 'button', class: cls = '', children, ...rest }: Props = $props();
+  let { variant = 'primary', busy = false, type = 'button', class: cls = '', children, onclick, ...rest }: Props = $props();
+  // While busy the button does nothing but keeps the keyboard focus, which `disabled` would drop.
+  const click: typeof onclick = (e) => {
+    if (busy) e.preventDefault();
+    else onclick?.(e);
+  };
 </script>
 
 <button
@@ -16,8 +21,9 @@
   class:btn-quiet={variant === 'quiet'}
   class:btn-danger={variant === 'danger'}
   aria-busy={busy || undefined}
+  aria-disabled={busy || undefined}
+  onclick={click}
   {...rest}
-  disabled={busy || rest.disabled}
 >
   {@render children()}
 </button>

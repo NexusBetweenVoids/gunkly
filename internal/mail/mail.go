@@ -240,7 +240,10 @@ func (s *Sender) deliver(ctx context.Context, from, to string, msg []byte) error
 	if err := w.Close(); err != nil {
 		return fmt.Errorf("mail: data: %w", err)
 	}
-	return c.Quit()
+	// The server has accepted the message: a failed goodbye must not make the
+	// caller send it again.
+	_ = c.Quit()
+	return nil
 }
 
 // plainAuth is AUTH PLAIN without net/smtp's refusal to send credentials over

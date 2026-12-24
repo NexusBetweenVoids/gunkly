@@ -114,15 +114,15 @@ func CopyToPostgres(ctx context.Context, src, dst *DB) (_ CopyReport, err error)
 	if err := dst.requireEmpty(ctx); err != nil {
 		return CopyReport{}, fmt.Errorf("target: %w", err)
 	}
-	if err := dst.Migrate(ctx); err != nil {
-		return CopyReport{}, fmt.Errorf("target: %w", err)
-	}
-	created := true
+	created := true // from here on: a failing Migrate leaves the migrations it finished
 	defer func() {
 		if err != nil && created {
 			dst.dropAll(context.WithoutCancel(ctx))
 		}
 	}()
+	if err := dst.Migrate(ctx); err != nil {
+		return CopyReport{}, fmt.Errorf("target: %w", err)
+	}
 
 	stx, err := src.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {

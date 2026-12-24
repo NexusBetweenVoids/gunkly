@@ -7,10 +7,11 @@
   import LegalLinks from '../components/LegalLinks.svelte';
   import SsoButton from '../components/SsoButton.svelte';
   import { api } from '../lib/api';
-  import { failure } from '../lib/errors';
+  import { failure, fieldOf, focusInvalid, type Failure } from '../lib/errors';
   import { t } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
-  import { adopt, app, refreshHouseholds, selectHousehold } from '../lib/session.svelte';
+  import { adopt, app, currentHousehold, refreshHouseholds, selectHousehold } from '../lib/session.svelte';
   import type { SessionView } from '../lib/types';
 
   let { token }: { token: string } = $props();
@@ -19,8 +20,8 @@
   let displayName = $state('');
   let password = $state('');
   let busy = $state(false);
-  let err = $state({ code: '', message: '' });
-  const pwCodes = ['password_too_short', 'password_too_long', 'password_invalid'];
+  let err = $state<Failure>({ code: '', message: '' });
+  const on = (field: string) => (fieldOf(err) === field ? err.message : '');
   const message = () => (err.code === 'not_found' ? t('invite.invalid') : err.message);
 
   // Which household the link joins and who sent it, so people can tell it is the right link.
@@ -36,14 +37,18 @@
   });
   const lead = $derived(preview?.inviterName ? t('invite.invitedBy', { name: preview.inviterName }) + ' ' : '');
 
+  // Someone new still has to choose how to be reminded (guests get no reminders).
+  const start = (isNew: boolean) => navigate(isNew && currentHousehold()?.role !== 'guest' ? '/welcome?joined' : '/', true);
+
   async function accept(): Promise<void> {
+    const isNew = !app.households.length;
     busy = true;
     err = { code: '', message: '' };
     try {
       const j = await api<{ householdId: string }>('POST', `/invites/${encodeURIComponent(token)}/accept`);
       await refreshHouseholds(j.householdId);
       selectHousehold(j.householdId);
-      navigate('/', true);
+      start(isNew);
     } catch (x) {
       err = failure(x);
     } finally {
@@ -53,6 +58,7 @@
 
   async function register(e: SubmitEvent): Promise<void> {
     e.preventDefault();
+    const form = e.currentTarget as HTMLElement;
     busy = true;
     err = { code: '', message: '' };
     try {
@@ -63,9 +69,10 @@
         password,
       });
       await adopt(s);
-      navigate('/', true);
+      start(true);
     } catch (x) {
       err = failure(x);
+      focusInvalid(form);
     } finally {
       busy = false;
     }
@@ -74,7 +81,7 @@
 
 <section class="card narrow stack auth">
   <p class="logo-hero"><Logo size={72} /></p>
-  <h1>{preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title')}</h1>
+  <h1 use:pageTitle={preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title')}>{preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title')}</h1>
   {#if dead}
     <p role="alert">{t('invite.invalid')}</p>
     {#if app.user}
@@ -93,20 +100,21 @@
   {:else}
     <p class="muted">{lead}{t('invite.registerBody')}</p>
     <form class="stack" onsubmit={register}>
-      <Field label={t('field.displayName')} bind:value={displayName} autocomplete="name" required maxlength={100} />
+      <Field label={t('field.displayName')} bind:value={displayName} autocomplete="name" required maxlength={100} error={on('displayName')} />
       {#if !app.instance.hostedMode}
         <!-- Hosted: no username here, so sign-up can't tell which ones exist; one is made up and can be changed in Profile. -->
         <Field
           label={t('field.username')}
           hint={t('field.usernameHint')}
           bind:value={username}
+          error={on('username')}
           autocomplete="username"
           autocapitalize="none"
           spellcheck="false"
           required
         />
       {/if}
-      <Field label={t('field.emailOptional')} type="email" bind:value={email} autocomplete="email" />
+      <Field label={t('field.emailOptional')} type="email" bind:value={email} autocomplete="email" error={on('email')} />
       <Field
         label={t('field.password')}
         type="password"
@@ -114,9 +122,9 @@
         autocomplete="new-password"
         hint={app.instance.minPasswordLength ? t('field.passwordHint', { n: app.instance.minPasswordLength }) : ''}
         required
-        error={pwCodes.includes(err.code) ? err.message : ''}
+        error={on('password')}
       />
-      {#if !pwCodes.includes(err.code)}<Alert message={message()} />{/if}
+      {#if !fieldOf(err)}<Alert message={message()} />{/if}
       <LegalLinks agree />
       <Button type="submit" {busy}>{t('invite.register')}</Button>
     </form>

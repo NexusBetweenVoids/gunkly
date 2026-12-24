@@ -59,6 +59,14 @@ func (s *Server) aiEnabled(ctx context.Context) bool {
 
 func newAIHTTP() *http.Client { return egress.NewAdminEndpointClient(ai.Timeout) }
 
+// allowSlowAI gives this response time for a slow model: the server's write
+// timeout is shorter than ai.Timeout.
+func (s *Server) allowSlowAI(w http.ResponseWriter) {
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(ai.Timeout + 30*time.Second)); err != nil {
+		s.log.Warn("ai: extend write deadline", "err", err)
+	}
+}
+
 // adminTestAI sends a tiny request to the configured endpoint (saved settings).
 func (s *Server) adminTestAI(w http.ResponseWriter, r *http.Request, _ *call) error {
 	cl, err := s.aiClient(r.Context())
@@ -68,6 +76,7 @@ func (s *Server) adminTestAI(w http.ResponseWriter, r *http.Request, _ *call) er
 	if cl == nil {
 		return errAIOff
 	}
+	s.allowSlowAI(w)
 	start := s.now()
 	err = cl.Test(r.Context())
 	out := map[string]any{"ok": err == nil, "ms": s.now().Sub(start).Milliseconds()}
@@ -147,6 +156,7 @@ func (s *Server) suggestChores(w http.ResponseWriter, r *http.Request, c *call) 
 	default:
 		return errAIBusy
 	}
+	s.allowSlowAI(w)
 	reply, err := cl.Chat(ctx, aiPrompt(text, today, areaNames(areas), memberNames(members)), 2000)
 	if err != nil {
 		s.log.Warn("ai suggest failed", "err", err)

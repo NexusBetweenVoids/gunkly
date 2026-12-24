@@ -125,10 +125,7 @@ GUNKLY_OIDC_CLIENT_SECRET=<client secret>
 GUNKLY_OIDC_NAME=Pocket ID
 ```
 
-**Logo.** To show Gunkly's logo in Pocket ID, open the client, select its logo and paste these addresses under *Search icons or paste an image URL* (or upload the files):
-
-- Light logo: `https://raw.githubusercontent.com/NexusBetweenVoids/gunkly/main/docs/assets/logo/gunkly.svg`
-- Dark logo: `https://raw.githubusercontent.com/NexusBetweenVoids/gunkly/main/docs/assets/logo/gunkly-on-dark.svg`
+**Logo.** To show Gunkly's logo in Pocket ID, open the client, select its logo and search for `gunkly`: the icon is in the [selfh.st](https://selfh.st/icons/) collection that Pocket ID uses. The collection also has a white version for dark backgrounds.
 
 **Names.** Pocket ID puts the username, name and email address in the ID token, so accounts that Gunkly creates get the right names without extra settings.
 

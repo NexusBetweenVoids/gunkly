@@ -132,7 +132,8 @@ func (s *Store) VerifyEmail(ctx context.Context, tokenHash string, autoEmailOTP 
 			return err
 		}
 		if autoEmailOTP {
-			res, err := t.exec(ctx, `UPDATE users SET email_otp_enabled = TRUE WHERE id = ? AND totp_enabled = FALSE AND email_otp_enabled = FALSE`, id)
+			res, err := t.exec(ctx, `UPDATE users SET email_otp_enabled = TRUE WHERE id = ? AND totp_enabled = FALSE AND email_otp_enabled = FALSE
+				AND NOT EXISTS (SELECT 1 FROM passkeys WHERE user_id = users.id)`, id)
 			if err != nil {
 				return err
 			}

@@ -28,8 +28,9 @@ type Event struct {
 }
 
 // Events expands a feed's chores: scheduled-anchored (calendar) chores show
-// every occurrence from their current due date to 12 months after today;
-// completion-anchored and one-off chores show only their next due date.
+// their current due date (which a snooze can move off the rule) and every later
+// occurrence up to 12 months after today; completion-anchored and one-off
+// chores show only their next due date.
 func Events(f store.FeedData, today schedule.Date) []Event {
 	var out []Event
 	for _, c := range f.Chores {
@@ -39,7 +40,7 @@ func Events(f store.FeedData, today schedule.Date) []Event {
 		}
 		dates := []schedule.Date{due}
 		if rule, err := store.RuleOf(c.Chore); err == nil && rule != nil && c.Anchor == store.AnchorFromScheduled {
-			dates = schedule.Occurrences(rule, due, due, today.AddDays(horizonDays))
+			dates = append(dates, schedule.Occurrences(rule, due, due.AddDays(1), today.AddDays(horizonDays))...)
 		}
 		for _, d := range dates {
 			out = append(out, Event{UID: c.ID + "-" + compact(d) + "@gunkly", Date: d, Summary: c.Name, Category: c.AreaName})

@@ -402,6 +402,7 @@
   "audit.email_otp_disable": "E-Mail-Codes ausgeschaltet",
   "audit.chore_delete": "Aufgabe gelöscht",
   "audit.chore_skip": "Aufgabe einmal übersprungen",
+  "audit.chore_skip_undo": "Überspringen rückgängig gemacht",
   "audit.completion_revert": "Erledigung rückgängig gemacht",
   "audit.owner_transfer": "Eigentum am Haushalt übertragen",
   "audit.account_delete": "Konto gelöscht",

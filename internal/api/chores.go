@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -448,6 +449,7 @@ func (in choreInput) build(loc *time.Location, existing *store.Chore) (store.Cho
 	}
 	if existing != nil {
 		out.PausedUntil, out.PausedIndefinitely = existing.PausedUntil, existing.PausedIndefinitely
+		out.BasedOn = existing
 	}
 	return out, nil
 }
@@ -551,30 +553,43 @@ func (s *Server) updateChore(w http.ResponseWriter, r *http.Request, c *call) er
 	}
 	ctx := r.Context()
 	id := r.PathValue("chore")
-	old, err := s.st.Chore(ctx, c.actor(), c.hh, id)
-	if err != nil {
-		return err
-	}
-	h, err := s.st.Household(ctx, c.actor(), c.hh)
-	if err != nil {
-		return err
-	}
-	loc, err := time.LoadLocation(h.Timezone)
-	if err != nil {
-		return err
-	}
-	si, err := in.build(loc, &old)
-	if err != nil {
-		return err
-	}
-	if err := s.applyReminderTime(ctx, c.actor(), c.hh, in, &si, id, h.DefaultReminderPreset); err != nil {
-		return err
-	}
-	ch, err := s.st.UpdateChore(ctx, c.actor(), c.hh, id, si)
+	ch, err := retryStale(func() (store.Chore, error) {
+		old, err := s.st.Chore(ctx, c.actor(), c.hh, id)
+		if err != nil {
+			return store.Chore{}, err
+		}
+		h, err := s.st.Household(ctx, c.actor(), c.hh)
+		if err != nil {
+			return store.Chore{}, err
+		}
+		loc, err := time.LoadLocation(h.Timezone)
+		if err != nil {
+			return store.Chore{}, err
+		}
+		si, err := in.build(loc, &old)
+		if err != nil {
+			return store.Chore{}, err
+		}
+		if err := s.applyReminderTime(ctx, c.actor(), c.hh, in, &si, id, h.DefaultReminderPreset); err != nil {
+			return store.Chore{}, err
+		}
+		return s.st.UpdateChore(ctx, c.actor(), c.hh, id, si)
+	})
 	if err != nil {
 		return err
 	}
 	return s.respondChore(w, r, c, ch)
+}
+
+// retryStale runs an edit again, from a fresh reading, when the chore was
+// completed, moved or edited in between (store.ErrStale).
+func retryStale[T any](edit func() (T, error)) (T, error) {
+	for try := 1; ; try++ {
+		v, err := edit()
+		if try == 5 || !errors.Is(err, store.ErrStale) {
+			return v, err
+		}
+	}
 }
 
 // setChoreTurn is PATCH on a chore: today only turnUserId, "It's <name>'s turn

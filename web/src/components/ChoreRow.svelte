@@ -6,6 +6,7 @@
   import { href } from '../lib/base';
   import { dueText, today } from '../lib/dates';
   import { t } from '../lib/i18n';
+  import { keepFocus } from '../lib/page';
   import type { Chore } from '../lib/types';
   import Icon from './Icon.svelte';
   import Initials from './Initials.svelte';
@@ -14,6 +15,7 @@
     chore: c,
     area = '',
     names = [],
+    everyone = [],
     turn = '',
     due,
     ondone,
@@ -21,12 +23,26 @@
     chore: Chore;
     area?: string;
     names?: string[];
+    /** Names of the whole household, to tell equal initials apart. */
+    everyone?: string[];
     turn?: string;
     /** The date this row stands for (a calendar occurrence); defaults to the chore's due date. */
     due?: string;
     /** Shows the Done button when set. */
     ondone?: () => void;
   } = $props();
+
+  // Done takes the row out of its list: the keyboard goes on at the next row's button.
+  let after: HTMLElement | null | undefined;
+  function done(e: MouseEvent): void {
+    const row = (e.currentTarget as HTMLElement).closest('li');
+    const near = row?.nextElementSibling ?? row?.previousElementSibling;
+    after = near?.querySelector<HTMLElement>('.done') ?? null;
+    ondone?.();
+  }
+  $effect(() => () => {
+    if (after !== undefined) keepFocus(after);
+  });
 
   const day = $derived(due ?? c.dueDate);
   const late = $derived(day < today() && (c.status === 'overdue' || c.status === 'today' || c.status === 'thisWeek' || c.status === 'later'));
@@ -46,15 +62,15 @@
   <a class="chore-main" href={href(`/chores/${c.id}`)}>
     <span class="line1">
       <span class="name">{c.name}</span>
-      {#if names.length}<span class="who-inline"><Initials {names} /></span>{/if}
+      {#if names.length}<span class="who-inline"><Initials {names} among={everyone} /></span>{/if}
     </span>
     <span class="meta">
       {#if area}<span>{area}</span><span class="sep" aria-hidden="true">&middot;</span>{/if}<span class="status">{status}</span>{#if turn}<span class="sep" aria-hidden="true">&middot;</span><span>{t('chore.turnOf', { name: turn })}</span>{/if}
     </span>
   </a>
-  {#if names.length}<span class="who"><Initials {names} /></span>{/if}
+  {#if names.length}<span class="who"><Initials {names} among={everyone} /></span>{/if}
   {#if ondone}
-    <button type="button" class="btn done" class:quiet={!urgent} aria-label={t('home.doneFor', { name: c.name })} onclick={ondone}>
+    <button type="button" class="btn done" class:quiet={!urgent} aria-label={t('home.doneFor', { name: c.name })} onclick={done}>
       <span class="tick"><Icon name="check" size={20} /></span>
       <span class="label">{t('common.done')}</span>
     </button>
@@ -146,14 +162,19 @@
       border-radius: 50%;
       background: transparent;
       color: var(--text-2);
-      box-shadow: inset 0 0 0 2px var(--border);
+      box-shadow: inset 0 0 0 2px var(--text-2);
     }
     .late .done {
       color: var(--danger);
       box-shadow: inset 0 0 0 2px var(--danger);
     }
+    /* Empty until pressed: a tick in every circle reads as "already done". */
     .tick {
       display: inline-flex;
+      opacity: 0;
+    }
+    .done:active .tick {
+      opacity: 1;
     }
     .label {
       display: none;

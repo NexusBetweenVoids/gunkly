@@ -8,6 +8,7 @@
     title,
     message,
     confirmLabel,
+    cancelLabel = t('common.cancel'),
     busy = false,
     onconfirm,
     oncancel,
@@ -16,6 +17,7 @@
     title: string;
     message: string;
     confirmLabel: string;
+    cancelLabel?: string;
     busy?: boolean;
     onconfirm: () => void;
     oncancel: () => void;
@@ -27,7 +29,7 @@
     <p>{message}</p>
     <div class="row">
       <Button variant="danger" {busy} onclick={onconfirm}>{confirmLabel}</Button>
-      <Button variant="quiet" onclick={oncancel}>{t('common.cancel')}</Button>
+      <Button variant="quiet" onclick={oncancel}>{cancelLabel}</Button>
     </div>
   </div>
 </Dialog>

@@ -539,3 +539,33 @@ func TestChosenReminderTimeIncludingDST(t *testing.T) {
 		t.Fatalf("sent %d at 07:30 the day after", n)
 	}
 }
+
+// A chore whose reminders could not be queued is tried again on the next tick.
+func TestEnqueueErrorKeepsTheReminder(t *testing.T) {
+	f := newFixture(t)
+	f.channel(f.owner, "owner")
+	f.chore("Dishes", "2026-11-21", "gentle")
+	w := f.worker()
+	f.tickAt(w, "2026-11-21 08:59:50")
+	rename := func(from, to string) {
+		t.Helper()
+		if _, err := f.db.ExecContext(f.ctx, "ALTER TABLE "+from+" RENAME TO "+to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rename("deliveries", "deliveries_away")
+	f.tickAt(w, "2026-11-21 09:00:20")
+	f.tickAt(w, "2026-11-21 09:00:50")
+	rename("deliveries_away", "deliveries")
+	if n := len(f.sender.take()); n != 0 {
+		t.Fatalf("sent %d without a delivery log", n)
+	}
+	f.tickAt(w, "2026-11-21 09:01:20")
+	if n := len(f.sender.take()); n != 1 {
+		t.Fatalf("sent %d after the error, want 1", n)
+	}
+	f.tickAt(w, "2026-11-21 09:01:50")
+	if n := len(f.sender.take()); n != 0 || len(w.missed) != 0 {
+		t.Fatalf("sent %d more, missed %v", n, w.missed)
+	}
+}

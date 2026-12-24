@@ -328,3 +328,41 @@ func TestChannelHintMigration(t *testing.T) {
 		}
 	}
 }
+
+func TestSQLiteBackupTarget(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	d, err := db.Open(ctx, "sqlite://"+filepath.Join(dir, "src.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	empty, taken := filepath.Join(dir, "empty.db"), filepath.Join(dir, "taken.txt")
+	for path, content := range map[string]string{empty: "", taken: "keep me"} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := d.BackupFile(ctx, empty); err != nil {
+		t.Errorf("into an empty file: %v", err)
+	}
+	if fi, err := os.Stat(empty); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("backup mode %v, %v", fi.Mode(), err)
+	}
+	if err := d.BackupFile(ctx, taken); err == nil {
+		t.Error("overwrote an existing file")
+	}
+	if b, _ := os.ReadFile(taken); string(b) != "keep me" {
+		t.Errorf("existing file changed: %q", b)
+	}
+	// A failed backup leaves no empty file behind.
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	failed := filepath.Join(dir, "failed.db")
+	if err := d.BackupFile(cancelled, failed); err == nil {
+		t.Error("backup with a cancelled context succeeded")
+	}
+	if _, err := os.Stat(failed); !os.IsNotExist(err) {
+		t.Errorf("failed backup left a file: %v", err)
+	}
+}

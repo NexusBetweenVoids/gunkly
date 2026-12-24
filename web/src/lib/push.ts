@@ -38,7 +38,14 @@ export async function enablePush(): Promise<void> {
   const { publicKey } = await api<{ publicKey: string }>('GET', '/push/vapid-public-key');
   const key = Uint8Array.from(atob(publicKey.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
   const reg = await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  let old = await reg.pushManager.getSubscription();
+  // One made for another server key (Gunkly was installed anew at this address) never gets a message.
+  const oldKey = old?.options.applicationServerKey;
+  if (oldKey && String(new Uint8Array(oldKey)) !== String(key)) {
+    await old?.unsubscribe();
+    old = null;
+  }
+  const sub = old ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
   const { endpoint, keys } = sub.toJSON();
   await api('POST', '/account/push-subscriptions', { endpoint, keys });
 }

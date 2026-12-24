@@ -6,6 +6,7 @@
   import { api } from '../lib/api';
   import { failure } from '../lib/errors';
   import { t } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
 
   let login = $state('');
   let busy = $state(false);
@@ -28,7 +29,7 @@
 </script>
 
 <section class="card narrow auth">
-  <h1>{t('forgot.title')}</h1>
+  <h1 use:pageTitle={t('forgot.title')}>{t('forgot.title')}</h1>
   {#if sent}
     <p role="status">{t('forgot.sent')}</p>
   {:else}

@@ -7,7 +7,9 @@
   import { completeChore } from '../lib/complete';
   import { failure } from '../lib/errors';
   import { formatDate, t, type Key } from '../lib/i18n';
+  import { pageTitle } from '../lib/page';
   import { app, currentHousehold } from '../lib/session.svelte';
+  import { undone } from '../lib/toast.svelte';
   import type { Area, Chore, Member, Status } from '../lib/types';
 
   const groups: { id: Status; title: Key; empty: Key }[] = [
@@ -48,35 +50,57 @@
 
   async function load(): Promise<void> {
     err = '';
+    const [arch, of] = [archived, hh];
+    const late = () => of !== hh || arch !== archived; // the household or list was switched meanwhile
     try {
-      const arch = archived;
       const q = arch ? '?archived=1' : '';
       const [c, a, m] = await Promise.all([
         api<Chore[]>('GET', `${base}/chores${q}`),
         areasOn ? api<Area[]>('GET', `${base}/areas`) : Promise.resolve([] as Area[]),
         api<Member[]>('GET', `${base}/members`),
       ]);
+      if (late()) return;
       // Whether Mine is offered is decided on the active list only, so the toggle (and the Archived box beside
       // it) stays put while archived chores are shown, and the choice carries over between the two lists.
-      if (!arch) mineUseful = m.length > 1 && c.some((x) => !mineOk(x)); // alone, every chore is yours anyway
+      if (!arch) mineUseful = m.length > 1 && c.some((x) => x.assignees.length) && c.some((x) => !mineOk(x)); // alone, every chore is yours anyway
       [chores, areas, members] = [c, a, m];
     } catch (x) {
+      if (late()) return;
       err = failure(x).message;
     }
     loaded = true;
   }
   $effect(() => {
-    void [hh, archived, areasOn];
+    void [hh, archived, areasOn, undone.count];
     if (hh) void load();
   });
   $effect(() => {
     void hh;
-    mine = false; // a new household starts on Everyone
+    mine = remembered(hh);
     mineUseful = false;
+    [chores, loaded] = [[], false]; // not the last household's, also when loading fails
   });
   // "Mine": chores assigned to me (unassigned ones are not). For a chore that takes turns, only while it is my turn.
   // Offered once the household has someone else in it and some chore is not mine.
   const mineOk = (c: Chore) => (c.rotation ? c.turnUserId === app.user?.id : c.assignees.includes(app.user?.id ?? ''));
+  // The choice stays on this device, per household, until switched back.
+  const mineKey = (of: string) => `gunkly.mine.${of}`;
+  function remembered(of: string): boolean {
+    try {
+      return !!of && localStorage.getItem(mineKey(of)) === '1';
+    } catch {
+      return false;
+    }
+  }
+  function setMine(v: boolean): void {
+    mine = v;
+    try {
+      if (v) localStorage.setItem(mineKey(hh), '1');
+      else localStorage.removeItem(mineKey(hh));
+    } catch {
+      // storage unavailable: the choice lasts until the page is left
+    }
+  }
   const showMine = $derived(mine && mineUseful);
   $effect(() => {
     if (loaded && !mineUseful) mine = false;
@@ -85,6 +109,7 @@
   const areaName = (id: string | null) => !areasOn ? '' : areas.find((a) => a.id === id)?.name ?? '';
   const turnName = (c: Chore) => (c.rotation && c.turnUserId ? members.find((m) => m.userId === c.turnUserId)?.displayName ?? '' : '');
   const who = (c: Chore) => c.assignees.map((id) => members.find((m) => m.userId === id)?.displayName ?? '').filter(Boolean);
+  const everyone = $derived(members.map((m) => m.displayName));
   const needle = $derived(q.trim().toLocaleLowerCase());
   const matches = (c: Chore) => !needle || [c.name, areaName(c.areaId), ...who(c)].some((s) => s.toLocaleLowerCase().includes(needle));
   const scoped = $derived(showMine ? chores.filter(mineOk) : chores);
@@ -94,19 +119,21 @@
 
   async function done(c: Chore): Promise<void> {
     doneErr = '';
+    const of = hh;
     const i = chores.findIndex((x) => x.id === c.id);
     chores = chores.filter((x) => x.id !== c.id); // optimistic
     try {
       const next = await completeChore(base, c, swap, (m) => (doneErr = m));
-      if (!archived) chores = [...chores, next];
+      if (!archived && of === hh) chores = [...chores, next];
     } catch (x) {
+      if (of !== hh) return;
       chores = [...chores.slice(0, i), c, ...chores.slice(i)]; // roll back
       doneErr = failure(x).message;
     }
   }
 </script>
 
-<h1>{t('home.title')}</h1>
+<h1 use:pageTitle={t('home.title')}>{t('home.title')}</h1>
 <p class="muted">{t('home.today', { date: formatDate(new Date(), { dateStyle: 'full', timeZone: currentHousehold()?.timezone }) })}</p>
 
 {#if !hh}
@@ -127,8 +154,8 @@
   {#if mineUseful}
     <div class="row toolbar">
       <div role="group" aria-label={t('home.whose')} class="seg">
-        <button type="button" class="btn btn-quiet" aria-pressed={!showMine} onclick={() => (mine = false)}>{t('home.everyone')}</button>
-        <button type="button" class="btn btn-quiet" aria-pressed={showMine} onclick={() => (mine = true)}>{t('home.mine')}</button>
+        <button type="button" class="btn btn-quiet" aria-pressed={!showMine} onclick={() => setMine(false)}>{t('home.everyone')}</button>
+        <button type="button" class="btn btn-quiet" aria-pressed={showMine} onclick={() => setMine(true)}>{t('home.mine')}</button>
       </div>
     </div>
   {/if}
@@ -148,6 +175,7 @@
       chore={c}
       area={areaName(c.areaId)}
       names={who(c)}
+      {everyone}
       turn={turnName(c)}
       ondone={canEdit && !archived && c.status !== 'paused' && c.status !== 'none' ? () => done(c) : undefined}
     />
