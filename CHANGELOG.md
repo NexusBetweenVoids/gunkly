@@ -4,6 +4,10 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+### Changed
+
+- The first-load JavaScript budget is now 55 KB gzipped (was 50).
+
 ## [0.18.0] - 2026-12-25
 
 ### Added

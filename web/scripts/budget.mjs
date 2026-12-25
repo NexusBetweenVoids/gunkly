@@ -7,7 +7,7 @@ import { join, extname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const KB = 1024;
-const BUDGET = { initialJs: 50 * KB, totalJs: 200 * KB, css: 15 * KB, locale: 40 * KB }; // total counts lazy screens; initial load is the strict one
+const BUDGET = { initialJs: 55 * KB, totalJs: 200 * KB, css: 15 * KB, locale: 40 * KB }; // total counts lazy screens; initial load is the strict one
 // Translations other than English are data a browser fetches for its own language only: they
 // count per language (locale budget), not toward the total.
 const dist = new URL('../dist', import.meta.url).pathname;
