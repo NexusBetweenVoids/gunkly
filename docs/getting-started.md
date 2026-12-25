@@ -37,7 +37,7 @@ Finish the setup guide, or choose "Set up your home" on Home. A short welcome fl
 
 To share it later, open the household's part of Settings, People and create an invite link (choose a role: member, or guest for view-only). Send the link: the other person sees which household it joins and who invited them ("Join Maple Street 12 · Alex invited you"), then signs up or signs in and accepts it, and chooses how to be reminded. A revoked, expired or used link says so straight away. Open sign-up is off by default on a self-hosted instance, so create their account under Administration, Users first, or turn sign-up on under Administration, Sign-up & sign-in.
 
-<p align="center"><img alt="The welcome flow on a phone: step 1 of 4, Name your household, with a suggested name, the time zone and Create household" src="assets/screens/welcome-phone-light.png" width="270"> <img alt="An invite link opened on a phone: Join Maple Street 12, Alex invited you, and a form to create an account and join" src="assets/screens/invite-phone-light.png" width="270"></p>
+<p align="center"><img alt="The welcome flow on a phone: step 1 of 5, Name your household, with a suggested name, the time zone and Create household" src="assets/screens/welcome-phone-light.png" width="270"> <img alt="An invite link opened on a phone: Join Maple Street 12, Alex invited you, and a form to create an account and join" src="assets/screens/invite-phone-light.png" width="270"></p>
 
 ## 4. Add chores
 

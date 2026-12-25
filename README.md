@@ -29,7 +29,7 @@ It runs on your own server: one container, SQLite or Postgres, no telemetry.
 - **Fits in with the rest, if you want it to:** a [Home Assistant integration](https://github.com/NexusBetweenVoids/gunkly-homeassistant), calendar feeds, a REST API, and a built-in [MCP server](docs/ai-assistants.md) so AI assistants can list and complete chores. All optional, limited to what you allow and revocable at any time.
 - **Built in the open:** most of the code, tests and docs are written by AI coding agents working from a public plan and strict rules ([AGENTS.md](AGENTS.md)), with a human maintainer deciding scope and reviewing. Every change has to pass the same automated gates — tests on SQLite and Postgres, linting, security scanning (CodeQL, govulncheck, ZAP), accessibility checks and independent AI security reviews. If you find something an AI or a human missed, please [report it](SECURITY.md).
 
-**Status: beta.** Gunkly is ready for everyday use, but still pre-1.0; please [report issues](https://github.com/NexusBetweenVoids/gunkly/issues). Back up before upgrading; to control when you upgrade, pin a version tag (for example `:0.17`) instead of `latest`.
+**Status: beta.** Gunkly is ready for everyday use, but still pre-1.0; please [report issues](https://github.com/NexusBetweenVoids/gunkly/issues). Back up before upgrading; to control when you upgrade, pin a version tag (for example `:0.18`) instead of `latest`.
 
 ## Screenshots
 
@@ -39,7 +39,7 @@ It runs on your own server: one container, SQLite or Postgres, no telemetry.
 
 | Calendar, desktop (dark) | Chore editor, desktop (light) |
 |-|-|
-| <img alt="Month calendar with a red count on past days with open chores, and the selected day's chores with Done buttons" src="docs/assets/screens/calendar-desktop-dark.png" width="420"> | <img alt="Edit chore form: name, people taking turns, then rows for area, repeat and reminders" src="docs/assets/screens/chore-editor-desktop-light.png" width="420"> |
+| <img alt="Month calendar on a wide screen, dark theme: each day names its chores, overdue ones in red" src="docs/assets/screens/calendar-desktop-dark.png" width="420"> | <img alt="Edit chore form: name, people taking turns, then rows for area, repeat and reminders" src="docs/assets/screens/chore-editor-desktop-light.png" width="420"> |
 
 | Calendar, phone (light) | Chore detail, phone (light) |
 |-|-|
@@ -102,7 +102,7 @@ Needs Docker with Compose. No checkout needed: make an empty folder, save this a
 ```yaml
 services:
   gunkly:
-    image: gunkly/gunkly:latest   # or pin a version, e.g. :0.17; also on ghcr.io/nexusbetweenvoids/gunkly
+    image: gunkly/gunkly:latest   # or pin a version, e.g. :0.18; also on ghcr.io/nexusbetweenvoids/gunkly
     restart: unless-stopped
     ports:
       - "4865:4865"

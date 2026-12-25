@@ -4,6 +4,8 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-25
+
 ### Added
 
 - Skip once can be undone from the message that follows it, also when the chore was overdue (API: `POST .../chores/{chore}/skip/revert`).
