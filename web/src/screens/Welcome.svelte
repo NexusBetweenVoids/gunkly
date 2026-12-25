@@ -219,12 +219,12 @@
 
 <section class="card narrow stack welcome">
   <div>
-    <h1 use:pageTitle={title}>{title}</h1>
+    <h1 {@attach pageTitle(() => title)}>{title}</h1>
     <p class="muted">{t(joined ? 'welcome.joinedIntro' : again ? 'welcome.introAgain' : 'welcome.intro')}</p>
   </div>
   {#if !joined}<ol class="progress" aria-label={t('welcome.progress')}>
     {#each steps as s, i (s)}
-      <li class:done={steps.indexOf(step) > i} aria-current={s === step ? 'step' : undefined}>
+      <li class={{ done: steps.indexOf(step) > i }} aria-current={s === step ? 'step' : undefined}>
         <span class="dot" aria-hidden="true">{steps.indexOf(step) > i ? '✓' : i + 1}</span><span class="lbl">{t(LABELS[s])}</span>
       </li>
     {/each}

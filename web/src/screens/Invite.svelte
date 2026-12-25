@@ -81,7 +81,7 @@
 
 <section class="card narrow stack auth">
   <p class="logo-hero"><Logo size={72} /></p>
-  <h1 use:pageTitle={preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title')}>{preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title')}</h1>
+  <h1 {@attach pageTitle(() => preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title'))}>{preview ? t('invite.titleNamed', { household: preview.householdName }) : t('invite.title')}</h1>
   {#if dead}
     <p role="alert">{t('invite.invalid')}</p>
     {#if app.user}

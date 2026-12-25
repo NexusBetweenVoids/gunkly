@@ -129,9 +129,9 @@
         <p class="note"><Icon name="lock" size={16} />{t('config.lockedNote', { env: envPattern(locked.map((f) => cfg![f.key]!.env)) })}</p>
         <dl>
           {#each locked as f (f.key)}
-            {@const v = shown(f)}
+            {const v = $derived(shown(f))}
             <dt>{f.label}</dt>
-            <dd class:muted={v.unset} class:mono={!v.unset && !f.secret && !f.options && f.kind !== 'bool'}>{v.text}</dd>
+            <dd class={{ muted: v.unset, mono: !v.unset && !f.secret && !f.options && f.kind !== 'bool' }}>{v.text}</dd>
           {/each}
         </dl>
       </div>

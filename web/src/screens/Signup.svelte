@@ -52,7 +52,7 @@
 </script>
 
 <section class="card narrow auth">
-  <h1 use:pageTitle={t('signIn.createAccount')}>{t('signIn.createAccount')}{#if app.instance.hostedMode}
+  <h1 {@attach pageTitle(() => t('signIn.createAccount'))}>{t('signIn.createAccount')}{#if app.instance.hostedMode}
     <span class="badge beta" data-testid="beta-badge">{t('hosted.beta')}</span>{/if}</h1>
   {#if !app.instance.openSignup}
     <p class="muted">{t('signup.closed')}</p>
@@ -98,7 +98,7 @@
       />
       {#if !fieldOf(err)}<Alert message={err.message} />{/if}
       <!-- Proof-of-work progress: a live region kept out of the layout until it has something to say. -->
-      <p class="muted" class:visually-hidden={percent < 0} role="status" aria-live="polite">
+      <p class={['muted', { 'visually-hidden': percent < 0 }]} role="status" aria-live="polite">
         {#if percent >= 0}{t('signup.working')} {t('signup.progress', { percent })}{/if}
       </p>
       <LegalLinks agree />

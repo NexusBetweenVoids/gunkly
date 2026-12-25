@@ -133,7 +133,7 @@
   }
 </script>
 
-<h1 use:pageTitle={t('home.title')}>{t('home.title')}</h1>
+<h1 {@attach pageTitle(() => t('home.title'))}>{t('home.title')}</h1>
 <p class="muted">{t('home.today', { date: formatDate(new Date(), { dateStyle: 'full', timeZone: currentHousehold()?.timezone }) })}</p>
 
 {#if !hh}
@@ -199,7 +199,7 @@
   {:else}
     <div class="groups">
       {#each groups as g (g.id)}
-        {@const items = visible.filter((c) => c.status === g.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate))}
+        {const items = $derived(visible.filter((c) => c.status === g.id).sort((a, b) => a.dueDate.localeCompare(b.dueDate)))}
         {#if items.length}
           <section class="card group" aria-labelledby="group-{g.id}">
             <h2 id="group-{g.id}">

@@ -15,7 +15,7 @@
     <p class="toast">
       <span>{x.text}</span>
       {#if x.action}
-        {@const run = x.action.run}
+        {const run = $derived(x.action.run)}
         <button type="button" class="toast-action" onclick={() => close(x.id, run)}>{x.action.label}</button>
       {/if}
       <button type="button" class="toast-action toast-close" aria-label={t('common.dismiss')} onclick={() => close(x.id)}><span aria-hidden="true">&times;</span></button>

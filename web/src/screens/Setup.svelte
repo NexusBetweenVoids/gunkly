@@ -42,7 +42,7 @@
 
 <section class="card narrow auth">
   <p class="logo-hero"><Logo size={72} /></p>
-  <h1 use:pageTitle={t('setup.title')}>{t('setup.title')}</h1>
+  <h1 {@attach pageTitle(() => t('setup.title'))}>{t('setup.title')}</h1>
   <p class="muted">{t('setup.intro')}</p>
   <form class="stack" onsubmit={submit}>
     <Field

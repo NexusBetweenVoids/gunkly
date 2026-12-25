@@ -35,11 +35,11 @@
      Otherwise (the list on phones, every wide screen) the screen's title. -->
 {#if picked}
   <a class="back" href={href(base)}><span aria-hidden="true">&lsaquo;</span> {title}</a>
-  <h1 class="group-title" use:pageTitle={picked.label}>{picked.label}</h1>
+  <h1 class="group-title" {@attach pageTitle(() => picked.label)}>{picked.label}</h1>
 {/if}
-<h1 class="screen-title" class:has-group={!!picked} use:pageTitle={picked?.label ?? title}>{title}</h1>
+<h1 class={['screen-title', { 'has-group': !!picked }]} {@attach pageTitle(() => picked?.label ?? title)}>{title}</h1>
 {@render intro?.()}
-<div class="settings" class:bare={!picked}>
+<div class={['settings', { bare: !picked }]}>
   <nav aria-label={title}>
     {#each lists as l (l.id)}
       {#if l.label}
@@ -60,7 +60,7 @@
   </nav>
   {#if active}
     <div class="content">
-      <h2 class="group-name visually-hidden" class:has-group={!!picked}>{active.label}</h2>
+      <h2 class={['group-name visually-hidden', { 'has-group': !!picked }]}>{active.label}</h2>
       {#key active.id}<div class="sections">{@render children(active.id)}</div>{/key}
     </div>
   {/if}

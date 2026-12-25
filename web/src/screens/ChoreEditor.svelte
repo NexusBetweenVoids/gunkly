@@ -438,7 +438,7 @@
 />
 
 <section class="card narrow">
-  <h1 use:pageTitle={id ? t('chore.edit') : t('chore.add')}>{id ? t('chore.edit') : t('chore.add')}</h1>
+  <h1 {@attach pageTitle(() => id ? t('chore.edit') : t('chore.add'))}>{id ? t('chore.edit') : t('chore.add')}</h1>
   {#if !loaded}
     <p role="status" class="muted">{t('common.loading')}</p>
   {:else if unread}
@@ -447,7 +447,7 @@
     <form class="stack" id="chore-form" onsubmit={submit}>
       <div class="field">
         <label for="chore-name">{t('chore.name')}</label>
-        <div class="namebox" class:with-ai={!id && app.instance.aiEnabled}>
+        <div class={['namebox', { 'with-ai': !id && app.instance.aiEnabled }]}>
           <input id="chore-name" class="big" bind:value={name} required maxlength="200" placeholder={t('chore.namePlaceholder')} />
           {#if !id && app.instance.aiEnabled}
             <button type="button" class="ai-in" aria-haspopup="dialog" aria-label={t('ai.chip')} title={t('ai.chip')} onclick={() => (sheet = 'ai')}><Icon name="sparkle" /></button>
@@ -523,7 +523,7 @@
         <button type="button" class="rowbtn" aria-expanded={notesOpen} aria-controls="chore-notes" onclick={() => (notesOpen = !notesOpen)}>
           <span class="ico note"><Icon name="note" /></span>
           <span class="txt"><strong>{t('chore.notesLink')}</strong><span class="sub">{notesText}</span></span>
-          <span class="chev" class:open={notesOpen}><Icon name="chevron" /></span>
+          <span class={['chev', { open: notesOpen }]}><Icon name="chevron" /></span>
         </button>
         <div id="chore-notes" class="notes stack" hidden={!notesOpen}>
           <Field label={t('chore.notes')} hint={t('chore.notesHint')}>

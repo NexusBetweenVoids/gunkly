@@ -128,7 +128,7 @@
   const list = $derived(byDate[sel] ?? []);
 </script>
 
-<h1 class="visually-hidden" use:pageTitle={t('nav.calendar')}>{t('nav.calendar')}</h1>
+<h1 class="visually-hidden" {@attach pageTitle(() => t('nav.calendar'))}>{t('nav.calendar')}</h1>
 <div class="bar">
   <div class="nav">
     <Button variant="quiet" class="btn-icon" aria-label={t('calendar.prev')} onclick={() => shift(-1)}>&lsaquo;</Button>
@@ -146,7 +146,7 @@
 </div>
 <div aria-live="polite"><Alert message={err || doneErr} /></div>
 
-<table role="grid" aria-labelledby="cal-title" aria-readonly="true" class="cal" class:week={view === 'week'}>
+<table role="grid" aria-labelledby="cal-title" aria-readonly="true" class={['cal', { week: view === 'week' }]}>
   <thead>
     <tr>{#each heads as d (d)}<th role="columnheader" scope="col" abbr={fmt(d, { weekday: 'long' })}>{fmt(d, { weekday: 'short' })}</th>{/each}</tr>
   </thead>
@@ -154,17 +154,15 @@
     {#each { length: rows } as _, r (r)}
       <tr>
         {#each days.slice(r * 7, r * 7 + 7) as d (d)}
-          {@const n = byDate[d]?.length ?? 0}
-          {@const late = n > 0 && d < today()}
+          {const n = $derived(byDate[d]?.length ?? 0)}
+          {const late = $derived(n > 0 && d < today())}
           <td
             role="gridcell"
             id="cal-{d}"
             tabindex={d === sel ? 0 : -1}
             aria-selected={d === sel}
             aria-current={d === today() ? 'date' : undefined}
-            class:out={view === 'month' && d.slice(0, 7) !== sel.slice(0, 7)}
-            class:sel={d === sel}
-            class:today={d === today()}
+            class={{ out: view === 'month' && d.slice(0, 7) !== sel.slice(0, 7), sel: d === sel, today: d === today() }}
             onclick={() => (sel = d)}
             onkeydown={(e) => {
               key(e);
@@ -178,15 +176,15 @@
             <span class="visually-hidden">{fmt(d, { dateStyle: 'full' })}, {t('home.count', { count: n })}{#if late}, {t('home.overdue')}{/if}</span>
             {#if n}
               {#if view === 'week'}
-                <ul aria-hidden="true">{#each byDate[d] as e (e.choreId)}<li class:late>{e.name}</li>{/each}</ul>
+                <ul aria-hidden="true">{#each byDate[d] as e (e.choreId)}<li class={{ late }}>{e.name}</li>{/each}</ul>
               {:else}
                 <!-- Wide screens name the chores; phones have room for a number only. -->
-                {@const shown = n > 3 ? 2 : n}
+                {const shown = $derived(n > 3 ? 2 : n)}
                 <ul class="names" aria-hidden="true">
-                  {#each byDate[d].slice(0, shown) as e (e.choreId)}<li class:late>{e.name}</li>{/each}
+                  {#each byDate[d].slice(0, shown) as e (e.choreId)}<li class={{ late }}>{e.name}</li>{/each}
                   {#if n > shown}<li class="more">+{n - shown}</li>{/if}
                 </ul>
-                <span class="pill" class:late aria-hidden="true">{n}</span>
+                <span class={['pill', { late }]} aria-hidden="true">{n}</span>
               {/if}
             {/if}
           </td>
@@ -204,7 +202,7 @@
   {#if list.length}
     <ul class="list">
       {#each list as e (e.choreId)}
-        {@const c = byId.get(e.choreId)}
+        {const c = $derived(byId.get(e.choreId))}
         {#if c}
           <ChoreRow
             chore={c}

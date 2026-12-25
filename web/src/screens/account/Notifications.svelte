@@ -181,7 +181,7 @@
         {#if !mustVerify || channels.length}
         <Button variant="quiet" class="disclosure" aria-expanded={appsOpen} onclick={() => (appsOpen = !appsOpen)}>
           {channels.length ? t('ways.manage') : t('ways.setUp')}
-          <span class="chev" class:open={appsOpen}><Icon name="chevron" size={18} /></span>
+          <span class={['chev', { open: appsOpen }]}><Icon name="chevron" size={18} /></span>
         </Button>
         {/if}
       {/snippet}

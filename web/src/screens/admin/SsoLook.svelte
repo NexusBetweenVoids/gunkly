@@ -75,7 +75,7 @@
         <Field label={c.label}>
           {#snippet children({ id })}
             <span class="colour">
-              <input type="color" aria-label={t('ssoLook.pick', { what: `${legend}, ${c.label}` })} value={ok(look[c.key]) || '#808080'} class:unset={!look[c.key]} oninput={(e) => (look[c.key] = e.currentTarget.value)} />
+              <input type="color" aria-label={t('ssoLook.pick', { what: `${legend}, ${c.label}` })} value={ok(look[c.key]) || '#808080'} class={{ unset: !look[c.key] }} oninput={(e) => (look[c.key] = e.currentTarget.value)} />
               <input {id} value={look[c.key]} oninput={(e) => (look[c.key] = e.currentTarget.value.trim().toLowerCase())} placeholder={t('ssoLook.default')} pattern={'#[0-9a-fA-F]{6}'} title="#rrggbb" maxlength={7} spellcheck="false" autocomplete="off" />
             </span>
           {/snippet}

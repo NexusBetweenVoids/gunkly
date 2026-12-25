@@ -17,9 +17,7 @@
 
 <button
   {type}
-  class="btn {cls}"
-  class:btn-quiet={variant === 'quiet'}
-  class:btn-danger={variant === 'danger'}
+  class={['btn', cls, { 'btn-quiet': variant === 'quiet', 'btn-danger': variant === 'danger' }]}
   aria-busy={busy || undefined}
   aria-disabled={busy || undefined}
   onclick={click}

@@ -46,7 +46,7 @@
 </script>
 
 <section class="card narrow auth">
-  <h1 use:pageTitle={passkeys ? t('reset.doneTitle') : t('reset.title')}>{passkeys ? t('reset.doneTitle') : t('reset.title')}</h1>
+  <h1 {@attach pageTitle(() => passkeys ? t('reset.doneTitle') : t('reset.title'))}>{passkeys ? t('reset.doneTitle') : t('reset.title')}</h1>
   {#if passkeys}
     <p role="status">{t('reset.passkeys', { count: passkeys })}</p>
     <Button onclick={() => navigate('/signin', true)}>{t('signIn.title')}</Button>

@@ -223,8 +223,8 @@
       <Alert message={memberErr} />
       <ul class="members">
         {#each members as m (m.userId)}
-          {@const self = m.userId === app.user?.id}
-          {@const manage = isOwner && !self}
+          {const self = $derived(m.userId === app.user?.id)}
+          {const manage = $derived(isOwner && !self)}
           <li>
             <span class="who">
               <strong>{self ? t('household.nameYou', { name: m.displayName }) : m.displayName}</strong>

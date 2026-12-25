@@ -4,5 +4,5 @@
   import { pageTitle } from '../lib/page';
 </script>
 
-<h1 use:pageTitle={t('notFound.title')}>{t('notFound.title')}</h1>
+<h1 {@attach pageTitle(() => t('notFound.title'))}>{t('notFound.title')}</h1>
 <p><a class="btn btn-quiet" href={href('/')}>{t('notFound.back')}</a></p>

@@ -58,7 +58,7 @@
   );
 </script>
 
-<li class="chore" class:late>
+<li class={['chore', { late }]}>
   <a class="chore-main" href={href(`/chores/${c.id}`)}>
     <span class="line1">
       <span class="name">{c.name}</span>
@@ -70,7 +70,7 @@
   </a>
   {#if names.length}<span class="who"><Initials {names} among={everyone} /></span>{/if}
   {#if ondone}
-    <button type="button" class="btn done" class:quiet={!urgent} aria-label={t('home.doneFor', { name: c.name })} onclick={done}>
+    <button type="button" class={['btn done', { quiet: !urgent }]} aria-label={t('home.doneFor', { name: c.name })} onclick={done}>
       <span class="tick"><Icon name="check" size={20} /></span>
       <span class="label">{t('common.done')}</span>
     </button>

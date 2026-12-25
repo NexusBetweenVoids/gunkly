@@ -49,10 +49,10 @@
   <div class="progress">
     <p class="muted">{t('guide.progress', { n: i + 1, total: steps.length })}</p>
     <ol class="dots" aria-hidden="true">
-      {#each steps as s, n (s.id)}<li class:on={n <= i}></li>{/each}
+      {#each steps as s, n (s.id)}<li class={{ on: n <= i }}></li>{/each}
     </ol>
   </div>
-  <h1 id="guide-title" use:pageTitle={t(step.title)}>{t(step.title)}</h1>
+  <h1 id="guide-title" {@attach pageTitle(() => t(step.title))}>{t(step.title)}</h1>
   <p>{t(step.intro)}</p>
 </section>
 

@@ -63,7 +63,7 @@
 </script>
 
 <section class="card narrow stack auth">
-  <h1 use:pageTitle={t('verifyEmail.title')}>{t('verifyEmail.title')}</h1>
+  <h1 {@attach pageTitle(() => t('verifyEmail.title'))}>{t('verifyEmail.title')}</h1>
   {#if phase === 'working'}
     <p role="status" class="muted">{t('verifyEmail.working')}</p>
   {:else if phase === 'offer'}

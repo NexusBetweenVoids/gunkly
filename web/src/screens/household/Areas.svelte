@@ -102,7 +102,7 @@
     <p class="muted">{t('areas.none')}</p>
     {#if owner}<div><Button variant="quiet" onclick={() => run(() => api('PATCH', `/households/${id}`, { starterAreas: true }))}>{t('areas.addStarter')}</Button></div>{/if}
   {/if}
-  <form class="inline add" class:first={!areas.length} onsubmit={(e) => { e.preventDefault(); void run(() => api('POST', base, { name: name.trim() }).then(() => (name = ''))); }}>
+  <form class={['inline add', { first: !areas.length }]} onsubmit={(e) => { e.preventDefault(); void run(() => api('POST', base, { name: name.trim() }).then(() => (name = ''))); }}>
     <label class="visually-hidden" for="area-new">{t('areas.new')}</label>
     <input id="area-new" bind:value={name} required maxlength={100} placeholder={t('areas.newPlaceholder')} />
     <Button type="submit">{t('areas.add')}</Button>
