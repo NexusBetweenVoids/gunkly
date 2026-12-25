@@ -104,7 +104,7 @@
     {#if !u.enabled}
       <p class="muted">{t('updates.off')}</p>
     {:else}
-      <p role="status" aria-live="polite" class:visually-hidden={!u.checking}>{u.checking ? t('updates.checking') : ''}</p>
+      <p role="status" aria-live="polite" class={{ 'visually-hidden': !u.checking }}>{u.checking ? t('updates.checking') : ''}</p>
     {/if}
     {#if u.enabled && !u.latest}
       {#if !u.checking}<p class="muted">{t('updates.never')}</p>{/if}

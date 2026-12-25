@@ -245,7 +245,7 @@
             <div class="group" role="group" aria-labelledby="lg-{g.title}">
               <h3 id="lg-{g.title}">{t(g.title)}</h3>
               {#each g.keys as k (k)}
-                {@const changed = !isDefault(k)}
+                {const changed = $derived(!isDefault(k))}
                 <div class="limit">
                   <span class="what">
                     <label for="limit-{k}">{limitLabel(k)}</label>

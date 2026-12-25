@@ -107,7 +107,7 @@
 </script>
 
 {#if offer}
-  {@const s = offer}
+  {const s = $derived(offer)}
   <Lazy
     load={() => import('../components/SsoOffer.svelte')}
     ns={['auth']}
@@ -119,7 +119,7 @@
 {:else}
 <section class="card narrow auth">
   <p class="logo-hero"><Logo size={72} /></p>
-  <h1 use:pageTitle={t('signIn.title')}>{t('signIn.title')}{#if app.instance.hostedMode}
+  <h1 {@attach pageTitle(() => t('signIn.title'))}>{t('signIn.title')}{#if app.instance.hostedMode}
     <span class="badge beta" data-testid="beta-badge">{t('hosted.beta')}</span>{/if}</h1>
   {#if sso?.only}
   <div class="stack">

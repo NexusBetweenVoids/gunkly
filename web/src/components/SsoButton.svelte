@@ -24,8 +24,7 @@
 
 <svelte:element
   this={scheme ? 'span' : 'a'}
-  class="btn sso {scheme ?? ''}"
-  class:btn-quiet={!primary}
+  class={['btn sso', scheme ?? '', { 'btn-quiet': !primary }]}
   href={scheme ? undefined : href(`/api/v1/auth/oidc/start?next=${encodeURIComponent(next)}`)}
   style:--l-bg={b.background || null}
   style:--l-fg={fg || null}

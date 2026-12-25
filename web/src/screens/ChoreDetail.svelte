@@ -124,14 +124,14 @@
 </script>
 
 {#if c}
-  <h1 use:pageTitle={c.name}>{c.name}</h1>
+  <h1 {@attach pageTitle(() => c?.name ?? '')}>{c.name}</h1>
   <div aria-live="polite"><Alert message={err} /></div>
   <section class="card stack" aria-labelledby="c-info">
     <h2 id="c-info" class="visually-hidden">{t('chore.details')}</h2>
     <p>
       <!-- With a due date, "3 days overdue" or "Today" already says the status: the pill only where there is none. -->
       {#if c.status === 'paused' || c.status === 'archived' || c.status === 'none'}<span class="badge">{t(STATUS[c.status])}</span>{/if}
-      {#if c.status !== 'paused' && c.status !== 'archived' && c.status !== 'none'}<strong class:late={c.status === 'overdue'}>{dueText(c.dueDate)}</strong> <span class="muted">({fmt(c.dueDate, { dateStyle: 'full' })})</span>{/if}
+      {#if c.status !== 'paused' && c.status !== 'archived' && c.status !== 'none'}<strong class={{ late: c.status === 'overdue' }}>{dueText(c.dueDate)}</strong> <span class="muted">({fmt(c.dueDate, { dateStyle: 'full' })})</span>{/if}
       {#if paused}<br />{c.pausedIndefinitely ? t('chore.pausedForever') : t('chore.pausedUntil', { date: formatDate(new Date(c.pausedUntil!), { dateStyle: 'medium' }) })}{/if}
     </p>
     <dl class="facts">
@@ -200,7 +200,7 @@
       <ul class="list">
         {#each hist as h (h.id)}
           <li>
-            <span class:struck={!!h.revertedAt}>
+            <span class={{ struck: !!h.revertedAt }}>
               {fmtTime(h.completedAt)} &middot; {who(h.userId)}{#if h.source === 'import'} &middot; {t('chore.imported')}{:else if h.source === 'oauth'} &middot; {h.via || t('chore.app')}{/if}{#if h.note}<br /><span class="muted">{h.note}</span>{/if}
             </span>
             {#if h.revertedAt}

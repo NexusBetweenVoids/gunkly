@@ -146,7 +146,7 @@
   </nav>
 {/if}
 
-<main id="main" class:with-tabs={app.user && app.hhId && !isPublic}>
+<main id="main" class={{ 'with-tabs': app.user && app.hhId && !isPublic }}>
   {#if !app.ready || leaving}
     <p role="status" class="muted">{t('common.loading')}</p>
   {:else if route.path === '/signin'}

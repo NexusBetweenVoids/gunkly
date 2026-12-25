@@ -62,7 +62,7 @@
 
 {#if view === 'banner'}
   {#if showBanner}
-    <p class="banner" class:calm={allMine} role="status">
+    <p class={['banner', { calm: allMine }]} role="status">
       <Icon name="shield" />
       <span class="what">
         {t('secEvents.banner', { count: events.length })}{#if mine}<span class="muted"> · {allMine ? t('secEvents.allByYou', { count: mine }) : t('secEvents.someByYou', { count: mine })}</span>{/if}

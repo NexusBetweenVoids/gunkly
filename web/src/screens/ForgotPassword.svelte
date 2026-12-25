@@ -29,7 +29,7 @@
 </script>
 
 <section class="card narrow auth">
-  <h1 use:pageTitle={t('forgot.title')}>{t('forgot.title')}</h1>
+  <h1 {@attach pageTitle(() => t('forgot.title'))}>{t('forgot.title')}</h1>
   {#if sent}
     <p role="status">{t('forgot.sent')}</p>
   {:else}
