@@ -43,6 +43,7 @@
   "chore.link": "Link",
   "chore.linkHint": "Een webadres (http of https), bijvoorbeeld een handleiding.",
   "chore.linkInvalid": "Voer een webadres in dat begint met http:// of https://.",
+  "chore.sessionEnded": "Je sessie is verlopen. Log opnieuw in op een ander tabblad en sla daarna hier op.",
   "chore.template": "Begin met een sjabloon",
   "chore.namePlaceholder": "Bijv. planten water geven",
   "chore.templateMore": "Meer…",

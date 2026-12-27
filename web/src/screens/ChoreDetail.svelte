@@ -70,6 +70,7 @@
       if (msg) toast(t(msg));
       await Promise.all([more(), api<{ effectivePreset: string; reminders: Reminder[] }>('GET', `${base}/chores/${id}/reminders`).then((v) => (rem = v))]);
     } catch (x) {
+      if (failure(x).code === 'chore_changed') await load();
       err = failure(x).message;
     } finally {
       busy = false;
@@ -90,7 +91,7 @@
 
   async function done(): Promise<void> {
     await act(async () => {
-      const r = await api<{ completion: Completion; chore: Chore }>('POST', `${base}/chores/${id}/complete`);
+      const r = await api<{ completion: Completion; chore: Chore }>('POST', `${base}/chores/${id}/complete`, { occurrence: c!.occurrence });
       toast(t('home.completed', { name: r.chore.name }), {
         label: t('common.undo'),
         run: () => void undo(`completions/${r.completion.id}/revert`, 'chore.undone'),
@@ -101,7 +102,7 @@
   async function skip(): Promise<void> {
     const dueDate = c!.dueDate;
     await act(async () => {
-      const r = await post('skip')();
+      const r = await post('skip', { occurrence: c!.occurrence })();
       toast(t('chore.skipped'), { label: t('common.undo'), run: () => void undo('skip/revert', 'chore.skipUndone', { dueDate }) });
       return r;
     });
@@ -132,7 +133,7 @@
       <!-- With a due date, "3 days overdue" or "Today" already says the status: the pill only where there is none. -->
       {#if c.status === 'paused' || c.status === 'archived' || c.status === 'none'}<span class="badge">{t(STATUS[c.status])}</span>{/if}
       {#if c.status !== 'paused' && c.status !== 'archived' && c.status !== 'none'}<strong class={{ late: c.status === 'overdue' }}>{dueText(c.dueDate)}</strong> <span class="muted">({fmt(c.dueDate, { dateStyle: 'full' })})</span>{/if}
-      {#if paused}<br />{c.pausedIndefinitely ? t('chore.pausedForever') : t('chore.pausedUntil', { date: formatDate(new Date(c.pausedUntil!), { dateStyle: 'medium' }) })}{/if}
+      {#if paused}<br />{c.pausedIndefinitely ? t('chore.pausedForever') : t('chore.pausedUntil', { date: formatDate(new Date(c.pausedUntil!), { dateStyle: 'medium', timeZone: currentHousehold()?.timezone }) })}{/if}
     </p>
     <dl class="facts">
       {#if areasOn}<dt>{t('chore.area')}</dt><dd>{areas.find((a) => a.id === c!.areaId)?.name ?? t('chore.noArea')}</dd>{/if}

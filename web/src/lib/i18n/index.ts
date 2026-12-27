@@ -77,6 +77,7 @@ function fetchArea(loc: string, area: string): Promise<void> {
     const load = files[`./${id}.json`];
     p = load ? load().then((c) => void (catalogs[loc] = { ...catalogs[loc], ...c })) : Promise.resolve();
     loaded.set(id, p);
+    p.catch(() => loaded.delete(id)); // the next try fetches it again
   }
   return p;
 }

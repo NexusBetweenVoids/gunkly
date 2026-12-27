@@ -61,6 +61,7 @@ func New(cfg Config, guarded func(context.Context) bool) *Sender {
 	if guarded == nil {
 		guarded = func(context.Context) bool { return true }
 	}
+	cfg.Host = strings.Trim(cfg.Host, "[]") // an IPv6 address may be written with brackets
 	return &Sender{cfg: cfg, guarded: guarded, now: time.Now}
 }
 
@@ -76,7 +77,7 @@ func (s *Sender) Send(ctx context.Context, m Message) error {
 		return fmt.Errorf("mail: invalid recipient: %w", err)
 	}
 	to = &mail.Address{Address: to.Address} // never echo a display name taken from user input
-	if !plainAddress(from.Address) || !plainAddress(to.Address) {
+	if !PlainAddress(from.Address) || !PlainAddress(to.Address) {
 		return errors.New("mail: address must be a plain local@domain")
 	}
 	if err := noCRLF("subject", m.Subject); err != nil { // a line break here is a bug or an attack: refuse
@@ -95,7 +96,8 @@ func (s *Sender) Send(ctx context.Context, m Message) error {
 // brackets, comments or control characters can reach a header or SMTP command.
 var addrRE = regexp.MustCompile(`^[A-Za-z0-9.!#$%&'*+/=?^_{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$`)
 
-func plainAddress(a string) bool { return len(a) <= 254 && addrRE.MatchString(a) }
+// PlainAddress reports whether a can be a sender or recipient.
+func PlainAddress(a string) bool { return len(a) <= 254 && addrRE.MatchString(a) }
 
 // unsafeRune reports characters that must never appear in mail text: control
 // characters (except newline and tab in bodies) and Unicode direction
@@ -159,7 +161,8 @@ func build(from, to *mail.Address, subject, body string, now time.Time) ([]byte,
 	h := func(k, v string) { b.WriteString(k + ": " + v + "\r\n") }
 	h("From", from.String())
 	h("To", to.String())
-	h("Subject", mime.QEncoding.Encode("utf-8", subject))
+	// One encoded word per line: a long name must stay under the line limit (RFC 5322 2.1.1).
+	h("Subject", strings.ReplaceAll(mime.QEncoding.Encode("utf-8", subject), "?= =?", "?=\r\n =?"))
 	h("Date", now.UTC().Format(time.RFC1123Z))
 	h("Message-ID", "<"+hex.EncodeToString(id[:])+"@"+domain+">")
 	h("MIME-Version", "1.0")

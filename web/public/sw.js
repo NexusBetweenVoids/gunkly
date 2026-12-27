@@ -26,8 +26,9 @@ self.addEventListener('notificationclick', (e) => {
   const url = sameOriginUrl(e.notification.data && e.notification.data.url).href;
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => {
-      const c = l.find((c) => c.url.startsWith(self.location.origin) && 'focus' in c);
-      return c ? c.navigate(url).then((w) => (w || c).focus()) : self.clients.openWindow(url);
+      const c = l.find((c) => c.url.startsWith(self.registration.scope) && 'focus' in c); // not another app on this host
+      const open = () => self.clients.openWindow(url);
+      return c ? c.navigate(url).then((w) => (w || c).focus()).catch(open) : open(); // a tab this worker does not control cannot be sent anywhere
     }),
   );
 });

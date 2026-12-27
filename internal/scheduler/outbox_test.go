@@ -183,16 +183,14 @@ func TestOutboxExpiry(t *testing.T) {
 	}
 }
 
-// The Worker drives the outbox on every tick (and between ticks when leading).
+// The Worker drives the outbox.
 func TestWorkerTickSendsQueuedMail(t *testing.T) {
 	f := newFixture(t)
 	m := &fakeMailer{}
 	w := f.emailWorker(m)
 	f.set(t0)
 	f.queue("verify", time.Hour)
-	if err := w.tick(f.ctx); err != nil {
-		t.Fatal(err)
-	}
+	f.pass(w)
 	if out := m.take(); len(out) != 1 || out[0].To != secretTo {
 		t.Fatalf("delivered: %+v", out)
 	}

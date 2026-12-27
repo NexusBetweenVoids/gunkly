@@ -45,7 +45,7 @@
     try {
       app.user = await api<Me>('PATCH', '/me', {
         displayName: displayName.trim(),
-        ...(username.trim() !== u.username ? { username: username.trim() } : {}),
+        ...(username.trim() !== app.user!.username ? { username: username.trim() } : {}),
         locale: lang,
         weekStart: weekStart === '' ? null : Number(weekStart),
         timeZone: timeZone === '' ? null : timeZone,

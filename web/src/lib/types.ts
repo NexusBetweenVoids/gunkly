@@ -73,6 +73,10 @@ export type Chore = {
   kind: 'recurring' | 'oneoff';
   schedule: Schedule;
   dueDate: string;
+  /** Which occurrence this is: sent along when it is marked done, so nobody does it twice. */
+  occurrence: number;
+  /** Only while snoozed: the date the fixed schedule gave. */
+  seriesDue?: string;
   status: Status;
   pausedUntil: string | null;
   pausedIndefinitely: boolean;

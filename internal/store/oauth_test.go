@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
+	"github.com/NexusBetweenVoids/gunkly/internal/db/dbtest"
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
 )
 
@@ -60,4 +62,25 @@ func TestOAuthClientRegistrationCaps(t *testing.T) {
 	if _, err := s.OAuthClientByID(ctx, c.ID); err != nil {
 		t.Fatalf("an approved client was evicted: %v", err)
 	}
+}
+
+// Approvals whose code the app never used make room for new ones once the code has expired.
+func TestUnusedApprovalsDoNotCount(t *testing.T) {
+	ctx, now := context.Background(), time.Now()
+	s := store.New(dbtest.Open(t)).WithClock(func() time.Time { return now })
+	c := must(s.CreateOAuthClient(ctx, "app", []string{"https://app.example/cb"}, 100, 100, "1.2.3.4"))
+	a := mkUser(t, s, "u")
+	h := mkHousehold(t, s, a, "H")
+	approve := func(code string) error {
+		_, err := s.CreateOAuthCode(ctx, a, store.NewOAuthCode{ClientID: c.ID, RedirectURI: "https://app.example/cb", Challenge: "c", CodeHash: code,
+			Scopes: []string{"chores:read"}, HouseholdIDs: []string{h}, Max: 2})
+		return err
+	}
+	noErr(t, approve("1"))
+	noErr(t, approve("2"))
+	if err := approve("3"); !errors.Is(err, store.ErrLimit) {
+		t.Fatalf("over the limit: %v", err)
+	}
+	now = now.Add(store.OAuthCodeTTL + time.Second)
+	noErr(t, approve("3"))
 }

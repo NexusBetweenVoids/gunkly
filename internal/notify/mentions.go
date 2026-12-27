@@ -16,6 +16,9 @@ var (
 		"@channel", "@"+zwsp+"channel", "@all", "@"+zwsp+"all",
 		"<@", "<"+zwsp+"@",
 	)
+	// Google Chat mentions with <users/all> and <users/ID>, Zulip with @**all** and @*group*.
+	chatMentions  = strings.NewReplacer("<users/", "<"+zwsp+"users/")
+	zulipMentions = strings.NewReplacer("@*", "@"+zwsp+"*", "@_*", "@"+zwsp+"_*")
 )
 
 // defuseMentions makes chore names and other user text unable to ping a whole
@@ -27,6 +30,10 @@ func defuseMentions(rawURL string, m Message) Message {
 		return Message{Title: slackEscape.Replace(m.Title), Body: slackEscape.Replace(m.Body)}
 	case KindDiscord, KindMattermost, KindRocketChat:
 		return Message{Title: atMentions.Replace(m.Title), Body: atMentions.Replace(m.Body)}
+	case KindGoogleChat, "hangouts":
+		return Message{Title: chatMentions.Replace(m.Title), Body: chatMentions.Replace(m.Body)}
+	case KindZulip:
+		return Message{Title: zulipMentions.Replace(m.Title), Body: zulipMentions.Replace(m.Body)}
 	}
 	return m
 }

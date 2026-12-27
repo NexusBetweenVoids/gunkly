@@ -9,6 +9,7 @@ import (
 
 	"github.com/NexusBetweenVoids/gunkly/internal/ids"
 	"github.com/NexusBetweenVoids/gunkly/internal/limits"
+	"github.com/NexusBetweenVoids/gunkly/internal/mail"
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
 )
 
@@ -363,7 +364,7 @@ func (s *Server) validate(ctx context.Context, a newAccount) (store.NewUser, err
 		return store.NewUser{}, invalidAt("displayName", "must be 1 to 100 characters")
 	case !usernameRE.MatchString(a.Username):
 		return store.NewUser{}, invalidAt("username", usernameRule)
-	case a.Email != "" && !emailRE.MatchString(a.Email):
+	case a.Email != "" && !mail.PlainAddress(a.Email):
 		return store.NewUser{}, invalidAt("email", "must be an email address")
 	}
 	if err := s.checkNewPassword(ctx, a.Password); err != nil {

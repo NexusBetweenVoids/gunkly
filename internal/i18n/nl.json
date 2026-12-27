@@ -21,6 +21,8 @@
   "mail.passwordreset.subject": "Je Gunkly-wachtwoord is gewijzigd",
   "mail.passwordreset.body": "Hallo,\n\nHet wachtwoord van je Gunkly-account is op {time} gewijzigd met een herstellink die naar dit adres is gestuurd. Je bent op alle apparaten uitgelogd en API-tokens en gekoppelde apps zijn losgekoppeld.\n{passkeys}\nWas jij dit niet, dan kan iemand anders deze mailbox lezen: beveilig eerst je e-mailaccount en kies daarna een nieuw wachtwoord via {reset}.\n",
   "mail.passwordreset.passkeys": "\nJe account heeft nog deze passkeys. Met een passkey log je in zonder wachtwoord, dus het nieuwe wachtwoord zet ze niet uit:\n\n{list}\n\nHerken je er een niet, log dan in en verwijder hem onder Instellingen, Inloggen en beveiliging: {link}\n",
+  "mail.passwordreset.sso": "\nEr is nog een single sign-on-gebruiker aan je account gekoppeld die ermee kan inloggen. Herken je die niet, log dan in en ontkoppel hem onder Instellingen, Inloggen en beveiliging: {link}\n",
+  "mail.passwordreset.feeds": "\nAgenda-feeds die je hebt gemaakt, tonen je taken nog aan iedereen die het adres heeft. Kan er een zijn uitgelekt, trek die dan in bij de instellingen van het huishouden.\n",
   "mail.passwordreset.passkey": "- toegevoegd {added}, laatst gebruikt {used}",
   "mail.passwordreset.never": "nooit",
   "mail.signupexists.subject": "Je hebt al een Gunkly-account",

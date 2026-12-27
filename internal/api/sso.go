@@ -14,6 +14,7 @@ import (
 
 	"github.com/NexusBetweenVoids/gunkly/internal/i18n"
 	"github.com/NexusBetweenVoids/gunkly/internal/ids"
+	"github.com/NexusBetweenVoids/gunkly/internal/mail"
 	"github.com/NexusBetweenVoids/gunkly/internal/sso"
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
 )
@@ -267,8 +268,8 @@ func (s *Server) ssoLogin(w http.ResponseWriter, r *http.Request, c *call, st ss
 func (s *Server) ssoSessionFlow(w http.ResponseWriter, r *http.Request, c *call, st ssoState, id sso.Identity) error {
 	ctx := r.Context()
 	fail := func(code string) error { s.redirect(w, r, landing(st, false, code)); return nil }
-	ss, u, signedIn := s.authenticate(w, r)
-	if !signedIn || ss.ID != st.SessionID || u.ID != st.UserID {
+	ss, u, signedIn, err := s.authenticate(w, r)
+	if err != nil || !signedIn || ss.ID != st.SessionID || u.ID != st.UserID {
 		return fail("failed")
 	}
 	c.user, c.sess = u, ss
@@ -336,7 +337,7 @@ func (s *Server) ssoCreateAccount(ctx context.Context, c *call, id sso.Identity)
 	if !validName(in.DisplayName) {
 		in.DisplayName = base
 	}
-	if id.EmailVerified && id.Email != "" && s.emailEnabled() && emailRE.MatchString(id.Email) {
+	if id.EmailVerified && id.Email != "" && s.emailEnabled() && mail.PlainAddress(id.Email) {
 		if taken, err := s.st.EmailTaken(ctx, id.Email, ""); err != nil {
 			return store.User{}, store.SSOIdentity{}, err
 		} else if !taken {
@@ -361,8 +362,12 @@ func (s *Server) ssoCreateAccount(ctx context.Context, c *call, id sso.Identity)
 				return u, ident, uerr
 			}
 			if in.Email != "" {
-				in.Email = "" // the address may be what clashed: retry this username without it
-				i--
+				if taken, terr := s.st.EmailTaken(ctx, in.Email, ""); terr != nil {
+					return store.User{}, store.SSOIdentity{}, terr
+				} else if taken { // it went to another account meanwhile: retry this username without it
+					in.Email = ""
+					i--
+				}
 			}
 			continue
 		} else if err != nil {

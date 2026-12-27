@@ -43,6 +43,7 @@
   "chore.link": "Link",
   "chore.linkHint": "A web address (http or https), for example a how-to page.",
   "chore.linkInvalid": "Enter a web address starting with http:// or https://.",
+  "chore.sessionEnded": "Your session has ended. Sign in again in another tab, then save here.",
   "chore.template": "Start from a template",
   "chore.namePlaceholder": "For example: water the plants",
   "chore.templateMore": "More…",

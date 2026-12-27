@@ -282,7 +282,7 @@ Pending database migrations are applied on start (`GUNKLY_AUTO_MIGRATE=true`, th
 1. Take a backup (`gunkly backup`) and stop Gunkly so nothing changes during the copy.
 2. Create an empty Postgres database and role. The target must hold no tables (an empty `schema_migrations` table is fine); the command refuses anything else.
 3. If you have just upgraded, start Gunkly once or run `gunkly migrate` so the SQLite database has no pending migrations; the command refuses a source with pending migrations.
-4. Run the copy with the Gunkly binary or image, for example `docker compose run --rm --no-deps gunkly /gunkly migrate-db ...` (the Postgres host must be reachable from there, and the SQLite file readable at the path you give):
+4. Run the copy with the Gunkly binary or image, for example `docker compose run --rm --no-deps gunkly migrate-db ...` (the Postgres host must be reachable from there, and the SQLite file readable at the path you give):
 
    ```sh
    gunkly migrate-db --from sqlite:///data/gunkly.db --to 'postgres://gunkly:PASSWORD@db:5432/gunkly?sslmode=disable'

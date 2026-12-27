@@ -161,7 +161,9 @@ func (s *Store) write(ctx context.Context, a Actor, householdID string, min Role
 // manage is write for membership changes. On Postgres it first locks the
 // household row so concurrent membership changes in one household serialise
 // (e.g. two owners demoting each other cannot leave it ownerless). SQLite
-// write transactions are already serialised by BEGIN IMMEDIATE.
+// write transactions are already serialised by BEGIN IMMEDIATE. NO KEY: rows that
+// refer to the household can still be added meanwhile, or a completion (which locks
+// its chore first and then queues a webhook) could deadlock with an edit of that chore.
 func (s *Store) manage(ctx context.Context, a Actor, householdID string, min Role, fn func(*tx, Role) error) error {
 	return s.writeTx(ctx, a, householdID, min, true, fn)
 }
@@ -170,7 +172,7 @@ func (s *Store) writeTx(ctx context.Context, a Actor, householdID string, min Ro
 	return s.inTx(ctx, true, func(t *tx) error {
 		if lockHousehold && t.d == db.Postgres {
 			var id string
-			if err := t.queryRow(ctx, "SELECT id FROM households WHERE id = ? FOR UPDATE", householdID).Scan(&id); err != nil {
+			if err := t.queryRow(ctx, "SELECT id FROM households WHERE id = ? FOR NO KEY UPDATE", householdID).Scan(&id); err != nil {
 				return notFound(err)
 			}
 		}

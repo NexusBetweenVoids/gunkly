@@ -1,6 +1,6 @@
 export type Toast = { id: number; text: string; action?: { label: string; run: () => void } };
 export const toasts = $state<Toast[]>([]);
-/** Counts what was undone from a message after its page was left: the lists read it, to load again. */
+/** Counted up when a chore on screen may be out of date (undone from a message, changed by someone else): the lists read it, to load again. */
 export const undone = $state({ count: 0 });
 let next = 0;
 

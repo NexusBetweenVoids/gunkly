@@ -227,6 +227,13 @@ func (c *Chore) normalise(p string, areas map[string]string, o Options) error {
 		}
 		c.DueDate = d.String()
 	}
+	if c.SeriesDue != "" {
+		d, err := schedule.ParseDate(c.SeriesDue)
+		if err != nil || d.Year < minYear || d.Year > maxYear {
+			return bad(ReasonInvalid, p+".seriesDue")
+		}
+		c.SeriesDue = d.String()
+	}
 	for _, t := range []struct {
 		path string
 		v    *time.Time
@@ -269,8 +276,8 @@ func (c *Chore) normalise(p string, areas map[string]string, o Options) error {
 }
 
 func (c *Chore) normaliseReminders(p string, o Options) error {
-	if c.ReminderPreset != "custom" && len(c.Reminders) > 0 {
-		return bad(ReasonInvalid, p+".reminders")
+	if c.ReminderPreset != "custom" {
+		c.Reminders = nil // files up to 0.18.0 can carry rows the chore no longer used
 	}
 	if c.ReminderPreset != "" && c.ReminderPreset != "custom" && (len(c.ReminderPreset) > 32 || !o.ValidPreset(c.ReminderPreset)) {
 		return bad(ReasonInvalid, p+".reminderPreset")

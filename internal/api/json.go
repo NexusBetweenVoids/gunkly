@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -96,19 +97,41 @@ func noContent(w http.ResponseWriter) error {
 // decode reads exactly one JSON object into v, rejecting unknown fields and
 // trailing data.
 func decode(r *http.Request, v any) error {
-	dec := json.NewDecoder(r.Body)
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil {
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
 		var mbe *http.MaxBytesError
 		if errors.As(err, &mbe) {
 			return err
 		}
 		return errf(http.StatusBadRequest, "invalid_json")
 	}
+	if hasNUL(body) {
+		return errInvalid
+	}
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return errf(http.StatusBadRequest, "invalid_json")
+	}
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return errf(http.StatusBadRequest, "invalid_json")
 	}
 	return nil
+}
+
+// hasNUL reports whether JSON text has an escaped NUL character: Postgres cannot store
+// one, and no text needs it.
+func hasNUL(b []byte) bool {
+	for i := 0; i+6 <= len(b); i++ {
+		if b[i] != '\\' {
+			continue
+		}
+		if string(b[i:i+6]) == `\u0000` {
+			return true
+		}
+		i++ // the escaped character
+	}
+	return false
 }
 
 // optional distinguishes an absent JSON field (set=false) from null

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -53,6 +54,12 @@ type quota struct {
 // returns 0 on success, otherwise how long until the earliest full quota has
 // room again.
 func (w *windowCounter) take(qs ...quota) time.Duration {
+	_, wait := w.takeAt(qs...)
+	return wait
+}
+
+// takeAt is take that also says when the event was recorded, for giveBack.
+func (w *windowCounter) takeAt(qs ...quota) (time.Time, time.Duration) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	now := w.now()
@@ -70,12 +77,12 @@ func (w *windowCounter) take(qs ...quota) time.Duration {
 		}
 	}
 	if wait > 0 {
-		return wait
+		return now, wait
 	}
 	for _, q := range qs {
 		w.events[q.key] = append(w.events[q.key], now)
 	}
-	return 0
+	return now, 0
 }
 
 func (w *windowCounter) prune(key string, cut time.Time) []time.Time {
@@ -93,6 +100,19 @@ func (w *windowCounter) prune(key string, cut time.Time) []time.Time {
 		}
 	}
 	return ev
+}
+
+// giveBack takes back the event of key recorded at: what it was taken for did not happen.
+func (w *windowCounter) giveBack(key string, at time.Time) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	ev := w.events[key]
+	if i := slices.IndexFunc(ev, at.Equal); i >= 0 {
+		w.events[key] = slices.Delete(slices.Clone(ev), i, i+1)
+	}
+	if len(w.events[key]) == 0 {
+		delete(w.events, key)
+	}
 }
 
 func (w *windowCounter) sweep(cut time.Time) {
@@ -126,7 +146,7 @@ func (s *Server) mailQuota(ctx context.Context, accountID, ip string, acct limit
 		}
 		qs = append(qs, quota{key, n})
 	}
-	add(limits.EmailsGlobalHour, "mail:all")
+	add(limits.EmailsGlobalHour, mailAllKey)
 	if ip != "" {
 		add(limits.EmailsIPHour, "mail:ip:"+ip)
 	}
@@ -134,6 +154,28 @@ func (s *Server) mailQuota(ctx context.Context, accountID, ip string, acct limit
 		add(acct, "mail:"+string(acct)+":"+accountID)
 	}
 	return s.counts.take(qs...)
+}
+
+// mailAllKey counts every email of this instance (limits.EmailsGlobalHour).
+const mailAllKey = "mail:all"
+
+// TakeReminderEmail takes a place for one email reminder under the global hourly
+// cap (scheduler.Config.TakeEmail); inactivity warnings take theirs here too. They
+// stop at four fifths of it (but one always fits): a busy morning must not leave no
+// room for sign-in codes and password resets.
+func (s *Server) TakeReminderEmail(ctx context.Context) (giveBack func(), ok bool) {
+	n, err := s.limits.Limit(ctx, limits.EmailsGlobalHour, "")
+	if err != nil {
+		n = limits.Defaults[limits.EmailsGlobalHour]
+	}
+	if n > 0 { // 0 = no cap
+		n = max(1, n*4/5)
+	}
+	at, wait := s.counts.takeAt(quota{mailAllKey, n})
+	if wait > 0 {
+		return nil, false
+	}
+	return func() { s.counts.giveBack(mailAllKey, at) }, true
 }
 
 // mailRequest describes one email to queue.

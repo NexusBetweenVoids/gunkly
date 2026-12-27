@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -59,7 +60,7 @@ func (f *whFixture) count(where string, args ...any) int {
 // claim leases everything due and returns the payloads by event type.
 func (f *whFixture) claim(now time.Time) []store.ClaimedWebhookDelivery {
 	f.t.Helper()
-	ds, err := f.s.ClaimWebhookDeliveries(f.ctx, now, time.Minute, 100)
+	ds, err := f.s.ClaimWebhookDeliveries(f.ctx, now, time.Minute, 100, 100)
 	noErr(f.t, err)
 	return ds
 }
@@ -317,4 +318,27 @@ func TestWebhookLogIsPruned(t *testing.T) {
 	}
 	_, err := f.s.WebhookDeliveries(f.ctx, f.owner, f.hh, "0190f0e0-0000-7000-8000-000000000000")
 	is(t, err, store.ErrNotFound)
+}
+
+// One webhook with many deliveries waiting leaves room for the others.
+func TestWebhookClaimPerHook(t *testing.T) {
+	f := newWH(t)
+	f.enable(true)
+	f.add(store.EventChoreCreated)
+	for i := range 5 {
+		must(f.s.CreateChore(f.ctx, f.owner, f.hh, choreIn(fmt.Sprint("c", i))))
+	}
+	second := f.add(store.EventChoreCreated)
+	must(f.s.CreateChore(f.ctx, f.owner, f.hh, choreIn("last")))
+	ds, err := f.s.ClaimWebhookDeliveries(f.ctx, time.Now().Add(time.Hour), time.Minute, 3, 2)
+	noErr(t, err)
+	n := 0
+	for _, d := range ds {
+		if d.WebhookID == second.ID {
+			n++
+		}
+	}
+	if len(ds) != 3 || n != 1 {
+		t.Errorf("claimed %d, %d of them for the second webhook, want 3 and 1", len(ds), n)
+	}
 }

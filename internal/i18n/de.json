@@ -21,6 +21,8 @@
   "mail.passwordreset.subject": "Dein Gunkly-Passwort wurde geändert",
   "mail.passwordreset.body": "Hallo,\n\ndas Passwort deines Gunkly-Kontos wurde am {time} über einen Link zum Zurücksetzen geändert, der an diese Adresse geschickt wurde. Alle Geräte wurden abgemeldet, API-Tokens und verbundene Apps getrennt.\n{passkeys}\nWarst du das nicht, kann jemand anderes dieses Postfach lesen: Sichere zuerst dein E-Mail-Konto und wähle dann unter {reset} ein neues Passwort.\n",
   "mail.passwordreset.passkeys": "\nDein Konto hat noch diese Passkeys. Mit einem Passkey meldest du dich ohne Passwort an, das neue Passwort schaltet sie also nicht ab:\n\n{list}\n\nWenn du einen nicht erkennst, melde dich an und entferne ihn unter Einstellungen, Anmeldung & Sicherheit: {link}\n",
+  "mail.passwordreset.sso": "\nMit deinem Konto ist noch ein Single-Sign-on-Benutzer verknüpft, der sich damit anmelden kann. Wenn du ihn nicht erkennst, melde dich an und hebe die Verknüpfung unter Einstellungen, Anmeldung & Sicherheit auf: {link}\n",
+  "mail.passwordreset.feeds": "\nKalender-Feeds, die du erstellt hast, zeigen deine Aufgaben weiterhin allen, die ihre Adresse haben. Wenn eine bekannt geworden sein könnte, widerrufe den Feed in den Einstellungen des Haushalts.\n",
   "mail.passwordreset.passkey": "- hinzugefügt {added}, zuletzt verwendet {used}",
   "mail.passwordreset.never": "nie",
   "mail.signupexists.subject": "Du hast bereits ein Gunkly-Konto",

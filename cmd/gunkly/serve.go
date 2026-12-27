@@ -16,6 +16,7 @@ import (
 
 	"github.com/NexusBetweenVoids/gunkly/internal/api"
 	"github.com/NexusBetweenVoids/gunkly/internal/config"
+	"github.com/NexusBetweenVoids/gunkly/internal/db"
 	"github.com/NexusBetweenVoids/gunkly/internal/egress"
 	"github.com/NexusBetweenVoids/gunkly/internal/geoip"
 	"github.com/NexusBetweenVoids/gunkly/internal/metrics"
@@ -112,6 +113,9 @@ func serve(ctx context.Context, logOut io.Writer) error {
 		a.startScheduler(ctx, srv, reg)
 	}
 	a.startUpdateCheck(ctx)
+	if a.db.Dialect == db.Postgres { // there may be other instances
+		go a.followConfig(ctx, srv)
+	}
 
 	errc := make(chan error, 1)
 	go func() { errc <- httpSrv.ListenAndServe() }()
@@ -133,6 +137,22 @@ func serve(ctx context.Context, logOut io.Writer) error {
 	}
 	a.log.Info("stopped")
 	return nil
+}
+
+// followConfig picks up the settings an admin changed through another instance.
+func (a *app) followConfig(ctx context.Context, srv *api.Server) {
+	t := time.NewTicker(30 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := srv.RefreshConfig(ctx); err != nil && ctx.Err() == nil {
+				a.log.Warn("settings refresh failed", "err", err)
+			}
+		}
+	}
 }
 
 // healthcheck probes /healthz on the local listener (the distroless image
@@ -188,6 +208,7 @@ func (a *app) startScheduler(ctx context.Context, srv *api.Server, reg *metrics.
 		// guard, enabled notification kinds), read at send time.
 		Sender: srv.Sender(), EnabledKinds: srv.EnabledKinds, Pusher: srv.Pusher(), Mailer: srv.Mailer(), Hosted: a.cfg.HostedMode, Webhooks: srv.WebhookSender(),
 	}
+	cfg.TakeEmail = srv.TakeReminderEmail
 	cfg.OnQuotaHit = srv.NotificationLimitReached
 	if reg != nil {
 		cfg.OnDelivery = reg.Delivery

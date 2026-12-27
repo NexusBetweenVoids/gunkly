@@ -69,7 +69,11 @@ func (o *Outbox) Process(ctx context.Context) int {
 			log.Warn("mail outbox: gave up", "kind", m.Kind, "reason", store.MailGaveUpExpired, "attempts", m.Attempts)
 		}
 		for _, m := range claimed {
-			if o.send(ctx, m, timeout, now, log) {
+			if ctx.Err() != nil {
+				return sent // shutting down: the rest is due again when the lease ends
+			}
+			// The outcome of a started send is always recorded, or the email would go out again.
+			if o.send(context.WithoutCancel(ctx), m, timeout, now, log) {
 				sent++
 			}
 		}
@@ -92,7 +96,7 @@ func (o *Outbox) send(ctx context.Context, m store.OutboxMail, timeout time.Dura
 		giveUp(store.MailGaveUpUnreadable)
 		return false
 	}
-	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	sctx, cancel := context.WithTimeout(ctx, timeout)
 	err = o.Mailer.Send(sctx, msg)
 	cancel()
 	if err == nil {

@@ -7,6 +7,68 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 ### Changed
 
 - The first-load JavaScript budget is now 55 KB gzipped (was 50).
+- Gunkly does not start with a `GUNKLY_AI_ENABLED` that is not a boolean, an unknown `GUNKLY_UPDATE_WEBHOOK_KIND`, or a `GUNKLY_SMTP_FROM` no email can be sent from (such as `gunkly@localhost`), and says which. They used to be misread without a word. Email addresses that Gunkly can never send to are refused when entered.
+- API: completing or skipping a chore takes an optional `occurrence`, as read from the chore; if the chore was done, moved or rescheduled since, nothing is recorded (409 `chore_changed`). A snoozed chore with a fixed schedule has `seriesDue`, the date its schedule gave. Export files carry it too, so a file with such a chore needs this version or later to import.
+
+### Fixed
+
+- Snoozing a chore with a fixed schedule moves only that one date. Every 2 weeks or every 3 months used to continue from the snoozed date. (A chore that shifted before this version stays on its current dates; edit its due date to put it back.)
+- Two people marking the same chore done, or a double tap in the calendar, records it once instead of skipping an occurrence; so does skipping it. "Add" on an AI suggestion adds it once too.
+- Undoing a skip no longer makes a chore due again that was completed, snoozed or rescheduled since.
+- PostgreSQL: undoing a completion at the moment someone else completes the chore no longer puts the old due date back.
+- A reminder that waited for quiet hours goes to whoever the chore is for when it is sent: also after the turn passed on or the chore was given to someone else, or to more people, and when its only assignee was removed from the household or left it. (Not when they deleted their account: that reminder is dropped.) One that belongs to a chore done meanwhile is not sent.
+- Someone whose own quiet hours and the household's together cover the whole day gets reminders, outside their own quiet hours.
+- A repeating chore changed to "Once" keeps its current due date instead of going back to its first one.
+- When your session has ended, an open tab goes to the sign-in page and back, instead of failing at everything until you reload. A chore form with unsaved input stays open and asks you to sign in again in another tab.
+- Connecting an app: approvals that the app never picked up no longer count towards the limit.
+- PostgreSQL: a turn can no longer go to someone who is being removed at that moment.
+- The two-factor reset by the server's command line shows in the person's own activity log.
+- "This week" on Home starts on the same day as the calendar.
+- Text with a NUL character is refused; it made exports that could not be imported.
+- A reminder that arrives a day late (quiet hours, downtime) says the chore is overdue, not due today.
+- Warnings to inactive accounts no longer hold up reminders when the mail server does not answer, and count towards the hourly email limit.
+- PostgreSQL: a short database outage no longer signs people out.
+- Reminders that are tried again stay out of quiet hours, and a chore sends one reminder when quiet hours end, not two.
+- The hourly email limit counts reminders and all other email together, also while several are sent at once. Reminders use at most four fifths of it, so sign-in codes and password resets always have room.
+- A webhook or mail server that does not answer no longer holds up reminders and sign-in emails, and one slow webhook no longer holds up the others.
+- Overdue webhooks are sent after a short database error too.
+- With email switched off, no email reminders are queued.
+- A chore name in Chinese, Japanese or another script no longer makes an email subject too long for some mail servers.
+- Restarting Gunkly while it sends email no longer sends the same messages again.
+- Household exports can be imported again when a chore had its own reminders before it used a preset; files made earlier work too. A pause ends on the same date in a household in another time zone.
+- PostgreSQL: a chore given to someone at the moment they are removed from the household no longer stays with them.
+- Home shows the chores of the other household after switching with an area picked.
+- Tapping a reminder opens the chore in its own household, also when you looked at another one last. Under a sub-path it no longer does nothing when another app on the same address is open.
+- Switching household asks before unsaved input in a chore form is lost.
+- The chore editor no longer says "Gentle" when the household's default is "No reminders", and a chore with its own reminder time can go back to the default.
+- Hosted sign-up: the recovery codes stay on screen when the account has another language than the browser.
+- The sign-up difficulty set in Administration is used.
+- Pressing Enter on the page that connects an app approves with the password typed, instead of going to single sign-on.
+- The example `.env` says how to generate a PostgreSQL password that works in a URL.
+- After signing in, the page you were going to opens also when your account has another language than the browser.
+- Signing out without a connection says that it did not work. It used to look signed out until the next visit.
+- Trying another weekday in the chore editor and going back leaves the due date alone.
+- A one-off chore disappears from Home when it is done, and "Today" on Home follows your own time zone.
+- A screen that cannot be loaded (offline, or after an update) has a button to reload.
+- PostgreSQL with several instances: settings changed in Administration reach all of them within a minute.
+- A failing update no longer writes another database snapshot at every restart.
+- Email settings accept an IPv6 mail server and refuse a sender address that could never be used.
+- The Docker command for `migrate-db` in the README works.
+- Undo in a message updates the list also after you went to another page and back.
+- Changing your username and then changing it back in one visit is saved.
+- "Paused until" shows the household's date in every time zone.
+- Single sign-on: a new account keeps its verified email address when its username was taken.
+- `GUNKLY_AI_ENABLED` and `GUNKLY_EMAIL_ENABLED` accept `1` and `TRUE` like the other settings.
+
+### Security
+
+- Self-hosted: password reset links go only to a confirmed email address. Before, someone who owned a mistyped address could take over the account.
+- A reminder that was waiting no longer goes to a channel of a member who was removed.
+- Changing your email address no longer shows, through the hourly limit, resending or your activity log, whether an address has an account.
+- A chore name can no longer mention everyone in a Google Chat space or Zulip stream.
+- Changing or resetting a password cancels an email change that was not confirmed yet, and open password-reset links. Before, someone who knew the old password could still move the account to their own address. Confirming a new address cancels links and codes sent to the old one.
+- After a password reset, the email also names a linked single sign-on user and calendar feeds, which keep working.
+- Signing out this device under Devices also stops its reminders, like the normal sign-out.
 
 ## [0.18.0] - 2026-12-25
 

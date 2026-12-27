@@ -22,7 +22,6 @@ const usernameRule = "must be 2 to 32 letters, digits, dots, dashes or underscor
 
 var (
 	usernameRE = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$`)
-	emailRE    = regexp.MustCompile(`^[^@\s]{1,64}@[^@\s]{1,189}$`)
 )
 
 type adminUserView struct {

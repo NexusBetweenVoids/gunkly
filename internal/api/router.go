@@ -172,6 +172,7 @@ type call struct {
 	sess store.Session   // zero unless the policy requires a session
 	tok  *store.APIToken // set when authenticated by an API token, else nil
 	hh   string          // {hh} path value for household routes
+	lang string          // the browser's first language, "" when it names none
 	ip   string          // client address, for audit
 	rip  string          // rate-limit identity (IPv6 collapsed to /64)
 }
@@ -247,7 +248,7 @@ func (s *Server) enforce(p policy, h handlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		info := infoFrom(r)
 		info.pattern = r.Pattern
-		c := &call{ip: info.ip.String(), rip: ipKey(info.ip)}
+		c := &call{lang: acceptLocale(r), ip: info.ip.String(), rip: ipKey(info.ip)}
 		// A bearer token wins over any cookie: the request is authenticated by
 		// the token alone, reads and sets no cookies and, since the token is not
 		// ambient credential a cross-site page could ride, needs no CSRF check.
@@ -311,7 +312,11 @@ func (s *Server) enforce(p policy, h handlerFunc) http.Handler {
 				return
 			}
 		case p.auth >= authSession:
-			ss, u, ok := s.authenticate(w, r)
+			ss, u, ok, err := s.authenticate(w, r)
+			if err != nil {
+				s.fail(w, r, err)
+				return
+			}
 			if !ok {
 				s.fail(w, r, errUnauthenticated)
 				return

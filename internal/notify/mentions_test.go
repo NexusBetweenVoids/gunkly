@@ -19,6 +19,11 @@ func TestDefuseMentions(t *testing.T) {
 			}
 		}
 	}
+	for u, ping := range map[string]string{"googlechat://chat.googleapis.com/v1/x": "<users/all>", "zulip://bot:key@host/": "@**all**"} {
+		if d := defuseMentions(u, Message{Title: ping, Body: ping}); strings.Contains(d.Title+d.Body, ping) {
+			t.Errorf("%s still pings: %+v", u, d)
+		}
+	}
 	if got := defuseMentions("ntfy://ntfy.sh/topic", m); got != m {
 		t.Fatalf("ntfy changed: %+v", got)
 	}

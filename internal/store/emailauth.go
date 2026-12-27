@@ -128,6 +128,10 @@ func (s *Store) VerifyEmail(ctx context.Context, tokenHash string, autoEmailOTP 
 			if err = conflict(err); err != nil {
 				return err
 			}
+			// Links and codes sent to the old address no longer count.
+			if _, err := t.exec(ctx, "DELETE FROM user_tokens WHERE user_id = ? AND purpose IN (?, ?)", id, tokenResetPassword, tokenEmailOTP); err != nil {
+				return err
+			}
 		} else if err := t.execOne(ctx, "UPDATE users SET email_verified = TRUE WHERE id = ? AND email IS NOT NULL", id); err != nil {
 			return err
 		}

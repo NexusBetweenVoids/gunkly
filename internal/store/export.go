@@ -133,6 +133,7 @@ func (t *tx) exportChores(ctx context.Context, hh string, areaName map[string]st
 			Name: c.Name, Notes: c.Notes, Link: c.Link, Area: areaName[c.AreaID], Kind: c.Kind,
 			Schedule:    transfer.Schedule{Type: c.ScheduleType, Anchor: c.Anchor, FirstDue: c.FirstDue},
 			DueDate:     c.DueDate,
+			SeriesDue:   c.SeriesDue,
 			NextDue:     timeOrNil(c.NextDue),
 			PausedUntil: timeOrNil(c.PausedUntil), PausedIndefinitely: c.PausedIndefinitely,
 			ArchivedAt: timeOrNil(c.ArchivedAt), ReminderPreset: c.ReminderPreset,
@@ -164,7 +165,7 @@ func timeOrNil(t time.Time) *time.Time {
 
 func (t *tx) exportReminders(ctx context.Context, hh string, idx map[string]int, out *transfer.Household) error {
 	rows, err := t.query(ctx, `SELECT r.chore_id, r.kind, r.days_before, r.time_of_day FROM chore_reminders r
-		JOIN chores c ON c.id = r.chore_id WHERE c.household_id = ? ORDER BY r.chore_id, r.kind, r.days_before DESC, r.time_of_day`, hh)
+		JOIN chores c ON c.id = r.chore_id WHERE c.household_id = ? AND c.reminder_preset = 'custom' ORDER BY r.chore_id, r.kind, r.days_before DESC, r.time_of_day`, hh)
 	if err != nil {
 		return err
 	}

@@ -107,7 +107,7 @@ func (a *app) adminCommand(ctx context.Context, sub, login string, stdout io.Wri
 		if err := a.store.DisableTwoFactor(ctx, u.ID, ""); err != nil {
 			return err
 		}
-		if err := a.store.Audit(ctx, store.AuditEvent{Event: store.AuditTOTPDisable, Meta: via}); err != nil {
+		if err := a.store.Audit(ctx, store.AuditEvent{ActorUserID: u.ID, Event: store.AuditTOTPDisable, Meta: via}); err != nil {
 			return err
 		}
 		_, err = fmt.Fprintf(stdout, "Two-factor authentication (authenticator app, email codes, passkeys, recovery codes) removed for %s.\n", u.Username)

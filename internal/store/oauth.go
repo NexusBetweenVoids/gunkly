@@ -162,8 +162,9 @@ func (s *Store) CreateOAuthCode(ctx context.Context, a Actor, in NewOAuthCode) (
 		}
 		now := s.nowMS()
 		var n int
-		if err := t.queryRow(ctx, `SELECT count(*) FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?`,
-			a.UserID, now).Scan(&n); err != nil {
+		if err := t.queryRow(ctx, `SELECT count(*) FROM oauth_grants WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+			AND (activated_at IS NOT NULL OR created_at > ?)`, // an approval whose code was never used does not count
+			a.UserID, now, now-OAuthCodeTTL.Milliseconds()).Scan(&n); err != nil {
 			return err
 		}
 		if n >= in.Max {

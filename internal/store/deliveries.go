@@ -232,14 +232,119 @@ func (s *Store) EnqueueDeliveriesReport(ctx context.Context, ds []NewDelivery, q
 	n := 0
 	var hits []QuotaHit
 	err := s.inTx(ctx, true, func(t *tx) error {
-		n, hits = 0, nil
+		var err error
+		n, hits, err = t.enqueueDeliveries(ctx, ds, q, now, nil)
+		return err
+	})
+	return n, hits, err
+}
+
+// ReplaceDelivery swaps a pending delivery, and the others of that reminder to the
+// same person, for ones to other targets, in one step: the new ones take over their
+// places in the household's limits, so a full household does not lose the reminder. A
+// target that already has a reminder of the occurrence at least as urgent and recent
+// gets no second one.
+func (s *Store) ReplaceDelivery(ctx context.Context, c ClaimedDelivery, ds []NewDelivery, q Quota, now time.Time) ([]QuotaHit, error) {
+	var hits []QuotaHit
+	err := s.inTx(ctx, true, func(t *tx) error {
+		if err := t.lockChore(ctx, c.HouseholdID, c.ChoreID); err != nil { // one at a time
+			return err
+		}
+		var gone []string
+		var places []time.Time
+		err := func() error {
+			rows, err := t.query(ctx, `SELECT id, created_at FROM deliveries WHERE status = 'pending' AND household_id = ? AND chore_id = ?
+				AND due_date = ? AND kind = ? AND user_id = ? ORDER BY created_at, id`, c.HouseholdID, c.ChoreID, c.DueDate, int(c.Kind), c.UserID)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var id string
+				var created int64
+				if err := rows.Scan(&id, &created); err != nil {
+					return err
+				}
+				gone, places = append(gone, id), append(places, time.UnixMilli(created))
+			}
+			return rows.Err()
+		}()
+		if err != nil || !slices.Contains(gone, c.ID) {
+			return err // replaced already
+		}
+		for _, id := range gone {
+			if err := t.execOne(ctx, "DELETE FROM deliveries WHERE id = ?", id); err != nil {
+				return err
+			}
+		}
+		var fresh []NewDelivery
+		for _, d := range ds {
+			var has int
+			if err := t.queryRow(ctx, `SELECT count(*) FROM deliveries WHERE household_id = ? AND chore_id = ? AND due_date = ? AND via_email = ?
+				AND user_id = ? AND COALESCE(channel_id, '') = ? AND COALESCE(push_subscription_id, '') = ?
+				AND status <> 'failed' AND kind >= ? AND fire_at >= ?`, d.HouseholdID, d.ChoreID, d.DueDate, d.ViaEmail,
+				d.UserID, d.ChannelID, d.PushID, int(d.Kind), d.FireAt.UnixMilli()).Scan(&has); err != nil {
+				return err
+			}
+			if has == 0 {
+				fresh = append(fresh, d)
+			}
+		}
+		_, hits, err = t.enqueueDeliveries(ctx, fresh, q, now, places)
+		return err
+	})
+	return hits, err
+}
+
+// AddMissingDeliveries queues a reminder that is about to go out for the people who
+// became recipients while it waited: those among ds without any delivery of it yet.
+func (s *Store) AddMissingDeliveries(ctx context.Context, c ClaimedDelivery, ds []NewDelivery, q Quota, now time.Time) ([]QuotaHit, error) {
+	var hits []QuotaHit
+	err := s.inTx(ctx, true, func(t *tx) error {
+		if err := t.lockChore(ctx, c.HouseholdID, c.ChoreID); err != nil { // one at a time
+			return err
+		}
+		known := map[string]bool{}
+		var fresh []NewDelivery
+		for _, d := range ds {
+			has, ok := known[d.UserID]
+			if !ok {
+				var n int
+				if err := t.queryRow(ctx, "SELECT count(*) FROM deliveries WHERE household_id = ? AND chore_id = ? AND due_date = ? AND user_id = ? AND kind >= ? AND fire_at >= ?",
+					d.HouseholdID, d.ChoreID, d.DueDate, d.UserID, int(d.Kind), d.FireAt.UnixMilli()).Scan(&n); err != nil {
+					return err
+				}
+				has = n > 0
+				known[d.UserID] = has
+			}
+			if !has {
+				fresh = append(fresh, d)
+			}
+		}
+		var err error
+		_, hits, err = t.enqueueDeliveries(ctx, fresh, q, now, nil)
+		return err
+	})
+	return hits, err
+}
+
+// enqueueDeliveries is EnqueueDeliveriesReport's body. The first deliveries queued
+// have the given places in the household's limits already, each by when it was taken.
+func (t *tx) enqueueDeliveries(ctx context.Context, ds []NewDelivery, q Quota, now time.Time, places []time.Time) (int, []QuotaHit, error) {
+	n := 0
+	var hits []QuotaHit
+	err := func() error {
 		for _, d := range ds {
 			var status string
 			var kind int
-			err := t.queryRow(ctx, "SELECT status, kind FROM deliveries WHERE delivery_key = ?", d.Key).Scan(&status, &kind)
+			var fired sql.NullInt64
+			err := t.queryRow(ctx, "SELECT status, kind, fire_at FROM deliveries WHERE delivery_key = ?", d.Key).Scan(&status, &kind, &fired)
 			if err == nil {
-				if d.Coalesce && status == DeliveryPending && int(d.Kind) > kind {
-					if _, err := t.exec(ctx, "UPDATE deliveries SET kind = ? WHERE delivery_key = ? AND status = 'pending'", int(d.Kind), d.Key); err != nil {
+				if d.Coalesce && status == DeliveryPending && (int(d.Kind) > kind || d.FireAt.UnixMilli() > fired.Int64) {
+					// The one that waits now stands for this reminder too: also in time, or it could
+					// pass for one about an occurrence done before, or for one its recipient did not get.
+					if _, err := t.exec(ctx, "UPDATE deliveries SET kind = ?, fire_at = ?, created_at = ? WHERE delivery_key = ? AND status = 'pending'",
+						max(kind, int(d.Kind)), max(fired.Int64, d.FireAt.UnixMilli()), now.UnixMilli(), d.Key); err != nil {
 						return err
 					}
 				}
@@ -248,7 +353,11 @@ func (s *Store) EnqueueDeliveriesReport(ctx context.Context, ds []NewDelivery, q
 			if !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			over, hit, err := t.overQuota(ctx, d, q, now)
+			lim, created := q, now
+			if len(places) > 0 {
+				lim.HouseholdHour, lim.HouseholdDay, created = 0, 0, places[0]
+			}
+			over, hit, err := t.overQuota(ctx, d, lim, now)
 			if err != nil {
 				return err
 			}
@@ -260,17 +369,18 @@ func (s *Store) EnqueueDeliveriesReport(ctx context.Context, ds []NewDelivery, q
 				}
 			} else {
 				n++
+				places = places[min(1, len(places)):]
 			}
 			if _, err := t.exec(ctx, `INSERT INTO deliveries (id, delivery_key, household_id, chore_id, user_id, channel_id, push_subscription_id, status,
 				attempts, next_attempt_at, last_error, created_at, kind, due_date, fire_at, via_email)
 				VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`,
 				ids.New(), d.Key, d.HouseholdID, nullStr(d.ChoreID), nullStr(d.UserID), nullStr(d.ChannelID), nullStr(d.PushID), status,
-				next, lastErr, now.UnixMilli(), int(d.Kind), d.DueDate, ms(d.FireAt), d.ViaEmail); err != nil {
+				next, lastErr, created.UnixMilli(), int(d.Kind), d.DueDate, ms(d.FireAt), d.ViaEmail); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}()
 	return n, hits, err
 }
 
@@ -317,6 +427,7 @@ type ClaimedDelivery struct {
 	ChannelID   string
 	Kind        schedule.ReminderKind
 	DueDate     string
+	FireAt      time.Time
 	Attempts    int
 
 	Service    string // "" = channel deleted (and no push subscription)
@@ -334,27 +445,36 @@ type ClaimedDelivery struct {
 	ChoreNextDue time.Time
 	ChoreActive  bool // exists, not archived, not paused
 
-	Locale      string // recipient's; "" for household channels
-	RecipientOK bool   // household channel, or recipient still a non-guest member who has not muted the chore
+	Locale string // recipient's; "" for household channels
+	// Reassigned: the reminder is now for someone else (the turn passed on, the chore was given to others, or the recipient left the household).
+	Reassigned bool
+	// Completed: the occurrence it is about was done since, also when the next one has the same date.
+	Completed bool
+	// Superseded: a more urgent (or newer) reminder of the same occurrence goes to the same target now, or just went.
+	Superseded  bool
+	Quiet       schedule.QuietHours // the household's; Start == End: none
+	UserQuiet   schedule.QuietHours // the recipient's own, read in UserZone ("" = the household's)
+	UserZone    string
+	RecipientOK bool // household channel in use (not waiting for review), or recipient still a non-guest member who has not muted the chore
 	HouseholdTZ string
 }
 
 // ClaimDeliveries leases up to limit pending deliveries due at now: their
 // next attempt moves to now+lease, so a crashed sender's claims are retried
 // after the lease (with the same delivery row, never a duplicate).
-func (s *Store) ClaimDeliveries(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]ClaimedDelivery, error) {
+func (s *Store) ClaimDeliveries(ctx context.Context, viaEmail bool, now time.Time, lease time.Duration, limit int) ([]ClaimedDelivery, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 	var out []ClaimedDelivery
 	err := s.inTx(ctx, true, func(t *tx) error {
-		q := "SELECT id FROM deliveries WHERE status = 'pending' AND next_attempt_at <= ? ORDER BY next_attempt_at, id LIMIT ?"
+		q := "SELECT id FROM deliveries WHERE status = 'pending' AND next_attempt_at <= ? AND via_email = ? ORDER BY next_attempt_at, id LIMIT ?"
 		if t.d == db.Postgres {
 			q += " FOR UPDATE SKIP LOCKED"
 		}
 		var idList []string
 		err := func() error {
-			rows, err := t.query(ctx, q, now.UnixMilli(), limit)
+			rows, err := t.query(ctx, q, now.UnixMilli(), viaEmail, limit)
 			if err != nil {
 				return err
 			}
@@ -375,7 +495,7 @@ func (s *Store) ClaimDeliveries(ctx context.Context, now time.Time, lease time.D
 			if _, err := t.exec(ctx, "UPDATE deliveries SET next_attempt_at = ? WHERE id = ?", now.Add(lease).UnixMilli(), id); err != nil {
 				return err
 			}
-			c, err := t.claimed(ctx, id, now)
+			c, err := t.claimed(ctx, id, now, lease)
 			if err != nil {
 				return err
 			}
@@ -386,10 +506,25 @@ func (s *Store) ClaimDeliveries(ctx context.Context, now time.Time, lease time.D
 	return out, err
 }
 
-func (t *tx) claimed(ctx context.Context, id string, now time.Time) (ClaimedDelivery, error) {
+// RefreshDelivery reads a claimed delivery again right before it is sent (it may have
+// waited for others) and renews its lease. ErrNotFound: it is no longer pending.
+func (s *Store) RefreshDelivery(ctx context.Context, id string, now time.Time, lease time.Duration) (ClaimedDelivery, error) {
+	var c ClaimedDelivery
+	err := s.inTx(ctx, true, func(t *tx) error {
+		err := t.execOne(ctx, "UPDATE deliveries SET next_attempt_at = ? WHERE id = ? AND status = 'pending'", now.Add(lease).UnixMilli(), id)
+		if err != nil {
+			return err
+		}
+		c, err = t.claimed(ctx, id, now, lease)
+		return err
+	})
+	return c, err
+}
+
+func (t *tx) claimed(ctx context.Context, id string, now time.Time, lease time.Duration) (ClaimedDelivery, error) {
 	var c ClaimedDelivery
 	var kind int
-	var next, archived, pausedUntil sql.NullInt64
+	var next, archived, pausedUntil, fireAt, qs, qe, uqs, uqe, review sql.NullInt64
 	var pausedIndef sql.NullBool
 	var choreDue, choreName, role, tz sql.NullString
 	var viaEmail, emailOn, emailVerified sql.NullBool
@@ -400,7 +535,18 @@ func (t *tx) claimed(ctx context.Context, id string, now time.Time) (ClaimedDeli
 		COALESCE(d.push_subscription_id, ''), COALESCE(ps.endpoint, ''), COALESCE(ps.keys_ciphertext, ''),
 		c.name, c.due_date, c.next_due, c.archived_at, c.paused_indefinitely, c.paused_until,
 		COALESCE(u.locale, ''), m.role, h.timezone, d.via_email, u.email_reminders, u.email_verified, COALESCE(u.email, ''),
-		(SELECT count(*) FROM chore_mutes cm WHERE cm.user_id = d.user_id AND cm.chore_id = d.chore_id)
+		(SELECT count(*) FROM chore_mutes cm WHERE cm.user_id = d.user_id AND cm.chore_id = d.chore_id),
+		d.fire_at, h.quiet_start_min, h.quiet_end_min, u.quiet_start_min, u.quiet_end_min, COALESCE(u.time_zone, ''),
+		COALESCE(d.user_id IS NOT NULL AND (m.role IS NULL OR m.role = 'guest' OR c.rotation = TRUE AND c.turn_user_id <> d.user_id
+			OR EXISTS (SELECT 1 FROM chore_assignees ca WHERE ca.chore_id = c.id)
+			AND NOT EXISTS (SELECT 1 FROM chore_assignees ca WHERE ca.chore_id = c.id AND ca.user_id = d.user_id)), FALSE),
+		nc.review_at,
+		EXISTS (SELECT 1 FROM deliveries x WHERE (x.status = 'pending' AND x.next_attempt_at <= ? OR x.status = 'sent' AND x.sent_at >= d.created_at)
+			AND x.household_id = d.household_id AND x.chore_id = d.chore_id AND x.due_date = d.due_date AND x.via_email = d.via_email
+			AND COALESCE(x.user_id, '') = COALESCE(d.user_id, '') AND COALESCE(x.channel_id, '') = COALESCE(d.channel_id, '')
+			AND COALESCE(x.push_subscription_id, '') = COALESCE(d.push_subscription_id, '')
+			AND (x.kind > d.kind OR x.kind = d.kind AND x.id > d.id)),
+		EXISTS (SELECT 1 FROM completions cp WHERE cp.chore_id = d.chore_id AND cp.reverted_at IS NULL AND cp.prev_due_date = d.due_date AND cp.created_at >= d.created_at)
 		FROM deliveries d
 		LEFT JOIN notification_channels nc ON nc.id = d.channel_id
 		LEFT JOIN push_subscriptions ps ON ps.id = d.push_subscription_id
@@ -408,9 +554,10 @@ func (t *tx) claimed(ctx context.Context, id string, now time.Time) (ClaimedDeli
 		LEFT JOIN users u ON u.id = d.user_id
 		LEFT JOIN memberships m ON m.household_id = d.household_id AND m.user_id = d.user_id
 		LEFT JOIN households h ON h.id = d.household_id
-		WHERE d.id = ?`, id).Scan(&c.ID, &c.HouseholdID, &c.ChoreID, &c.UserID, &c.ChannelID, &kind, &c.DueDate, &c.Attempts,
+		WHERE d.id = ?`, now.Add(lease).UnixMilli(), id).Scan(&c.ID, &c.HouseholdID, &c.ChoreID, &c.UserID, &c.ChannelID, &kind, &c.DueDate, &c.Attempts,
 		&c.Service, &c.Ciphertext, &c.PushID, &c.PushEndpoint, &c.PushCiphertext, &choreName, &choreDue, &next, &archived, &pausedIndef, &pausedUntil,
-		&c.Locale, &role, &tz, &viaEmail, &emailOn, &emailVerified, &email, &muted)
+		&c.Locale, &role, &tz, &viaEmail, &emailOn, &emailVerified, &email, &muted,
+		&fireAt, &qs, &qe, &uqs, &uqe, &c.UserZone, &c.Reassigned, &review, &c.Superseded, &c.Completed)
 	if err != nil {
 		return ClaimedDelivery{}, err
 	}
@@ -418,8 +565,10 @@ func (t *tx) claimed(ctx context.Context, id string, now time.Time) (ClaimedDeli
 	c.ChoreName, c.ChoreDueDate, c.ChoreNextDue = choreName.String, choreDue.String, fromMS(next)
 	c.ChoreActive = choreName.Valid && !archived.Valid && !pausedIndef.Bool && next.Valid &&
 		(!pausedUntil.Valid || pausedUntil.Int64 <= now.UnixMilli())
-	c.RecipientOK = c.UserID == "" || (Role(role.String).AtLeast(RoleMember) && muted == 0)
-	c.HouseholdTZ = tz.String
+	c.RecipientOK = c.UserID == "" && !review.Valid || c.UserID != "" && (Role(role.String).AtLeast(RoleMember) && muted == 0)
+	c.HouseholdTZ, c.FireAt = tz.String, fromMS(fireAt)
+	c.Quiet = schedule.QuietHours{Start: int(qs.Int64), End: int(qe.Int64)} // NULL: 0 to 0, none
+	c.UserQuiet = schedule.QuietHours{Start: int(uqs.Int64), End: int(uqe.Int64)}
 	c.ViaEmail = viaEmail.Bool
 	if c.ViaEmail && emailOn.Bool && emailVerified.Bool {
 		c.EmailTo = email
@@ -605,9 +754,25 @@ const lastTickKey = "scheduler.last_tick"
 
 // LastSchedulerTick returns the end of the last processed scheduler window,
 // or the zero time if the scheduler never ran.
-func (s *Store) LastSchedulerTick(ctx context.Context) (time.Time, error) {
+func (s *Store) LastSchedulerTick(ctx context.Context) (at time.Time, err error) {
+	err = s.inTx(ctx, false, func(t *tx) error {
+		at, err = t.tickAt(ctx, lastTickKey)
+		return err
+	})
+	return at, err
+}
+
+// SetLastSchedulerTick stores the end of the processed scheduler window.
+func (s *Store) SetLastSchedulerTick(ctx context.Context, at time.Time) error {
+	return s.inTx(ctx, true, func(t *tx) error { return t.setTickAt(ctx, lastTickKey, at, s.nowMS()) })
+}
+
+// overdueTickKey is the setting with the end of the last window whose overdue webhooks were queued.
+const overdueTickKey = "scheduler_overdue_tick"
+
+func (t *tx) tickAt(ctx context.Context, key string) (time.Time, error) {
 	var v string
-	err := s.db.QueryRowContext(ctx, s.d.Rebind("SELECT value FROM settings WHERE key = ?"), lastTickKey).Scan(&v)
+	err := t.queryRow(ctx, "SELECT value FROM settings WHERE key = ?", key).Scan(&v)
 	if errors.Is(err, sql.ErrNoRows) {
 		return time.Time{}, nil
 	}
@@ -621,14 +786,11 @@ func (s *Store) LastSchedulerTick(ctx context.Context) (time.Time, error) {
 	return time.UnixMilli(n).UTC(), nil
 }
 
-// SetLastSchedulerTick stores the end of the processed scheduler window.
-func (s *Store) SetLastSchedulerTick(ctx context.Context, at time.Time) error {
-	return s.inTx(ctx, true, func(t *tx) error {
-		_, err := t.exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-			lastTickKey, strconv.FormatInt(at.UnixMilli(), 10), s.nowMS())
-		return err
-	})
+func (t *tx) setTickAt(ctx context.Context, key string, at time.Time, now int64) error {
+	_, err := t.exec(ctx, `INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+		key, strconv.FormatInt(at.UnixMilli(), 10), now)
+	return err
 }
 
 // EmailDeliveriesSince counts email reminders sent since t instance-wide, for

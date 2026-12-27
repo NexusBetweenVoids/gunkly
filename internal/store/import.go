@@ -139,6 +139,10 @@ func (t *tx) importInto(ctx context.Context, hhID, actorID string, attribute boo
 	if err != nil {
 		return res, err
 	}
+	from, err := time.LoadLocation(f.Household.Timezone)
+	if err != nil {
+		return res, ErrInvalid
+	}
 	maxAreas, err := t.effectiveLimit(ctx, limits.AreasPerHousehold, hhID)
 	if err != nil {
 		return res, err
@@ -221,7 +225,7 @@ func (t *tx) importInto(ctx context.Context, hhID, actorID string, attribute boo
 		if len(c.Completions) > maxComp {
 			return res, &ImportLimitError{Reason: transfer.ReasonLimitComp}
 		}
-		n, unassigned, err := t.importChore(ctx, hhID, actorID, attribute, c, areaIDs, members, loc, now)
+		n, unassigned, err := t.importChore(ctx, hhID, actorID, attribute, c, areaIDs, members, from, loc, now)
 		if err != nil {
 			return res, err
 		}
@@ -311,7 +315,7 @@ func unitOf(c *transfer.Chore) string {
 }
 
 func (t *tx) importChore(ctx context.Context, hhID, actorID string, attribute bool, c *transfer.Chore, areaIDs map[string]string,
-	members map[string]importMember, loc *time.Location, now int64) (completions int, unassigned bool, err error) {
+	members map[string]importMember, from, loc *time.Location, now int64) (completions int, unassigned bool, err error) {
 	due, next, err := importedOccurrence(c, loc)
 	if err != nil {
 		return 0, false, err
@@ -321,7 +325,8 @@ func (t *tx) importChore(ctx context.Context, hhID, actorID string, attribute bo
 		FirstDue: c.Schedule.FirstDue, DueDate: due, NextDue: next, PausedIndefinitely: c.PausedIndefinitely,
 		ReminderPreset: c.ReminderPreset}
 	if c.PausedUntil != nil {
-		in.PausedUntil = *c.PausedUntil
+		// A pause ends at midnight: the same date here, whatever the file's zone.
+		in.PausedUntil = OccurrenceInstant(schedule.DateOf(*c.PausedUntil, from), loc)
 	}
 	if c.Area != "" {
 		in.AreaID = areaIDs[strings.ToLower(c.Area)]
@@ -335,6 +340,15 @@ func (t *tx) importChore(ctx context.Context, hhID, actorID string, attribute bo
 	id := ids.New()
 	if err := t.insertChore(ctx, id, hhID, actorID, in, now); err != nil {
 		return 0, false, err
+	}
+	series := ""
+	if c.Kind == KindRecurring && c.Schedule.Anchor == AnchorFromScheduled {
+		series = c.SeriesDue
+	}
+	if series != "" {
+		if _, err := t.exec(ctx, "UPDATE chores SET series_due = ? WHERE id = ?", series, id); err != nil {
+			return 0, false, err
+		}
 	}
 	if c.ArchivedAt != nil {
 		if _, err := t.exec(ctx, "UPDATE chores SET archived_at = ? WHERE id = ?", c.ArchivedAt.UnixMilli(), id); err != nil {
@@ -404,8 +418,8 @@ func (t *tx) importChore(ctx context.Context, hhID, actorID string, attribute bo
 		// Undo state: the chore as imported, so reverting an imported
 		// completion never leaves the chore without a due date.
 		if _, err := t.exec(ctx, `INSERT INTO completions (id, chore_id, user_id, completed_at, source, note, reverted_at,
-			prev_next_due, prev_due_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			ids.New(), id, by, at, SourceImport, h.Note, reverted, ms(next), due, created); err != nil {
+			prev_next_due, prev_due_date, prev_series_due, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			ids.New(), id, by, at, SourceImport, h.Note, reverted, ms(next), due, nullStr(series), created); err != nil {
 			return 0, false, err
 		}
 	}

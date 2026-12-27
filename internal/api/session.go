@@ -120,33 +120,33 @@ func (s *Server) sessionExpired(ss store.Session, now time.Time) bool {
 // expiry and throttled last-seen updates. A dead session cookie is cleared,
 // but not the CSRF cookie: it is not tied to the session (sign-in rotates it),
 // and GET /session has already handed its value out in this same response
-// (deleting it there left the sign-in page without a token).
-func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (store.Session, store.User, bool) {
+// (deleting it there left the sign-in page without a token). An error (the database
+// did not answer) says nothing about the session: the cookie stays.
+func (s *Server) authenticate(w http.ResponseWriter, r *http.Request) (store.Session, store.User, bool, error) {
 	c, err := r.Cookie(s.sessionCookie())
 	if err != nil || c.Value == "" || len(c.Value) > 128 {
-		return store.Session{}, store.User{}, false
+		return store.Session{}, store.User{}, false, nil
 	}
 	ctx := r.Context()
 	ss, u, err := s.st.SessionByTokenHash(ctx, ids.Hash(c.Value))
-	if err != nil {
-		if !errors.Is(err, store.ErrNotFound) {
-			s.log.Error("session lookup", "err", err)
-		}
+	if errors.Is(err, store.ErrNotFound) {
 		s.clearCookie(w, s.sessionCookie())
-		return store.Session{}, store.User{}, false
+		return store.Session{}, store.User{}, false, nil
+	} else if err != nil {
+		return store.Session{}, store.User{}, false, err
 	}
 	now := s.now()
 	if s.sessionExpired(ss, now) {
 		_ = s.st.DeleteSession(ctx, ss.UserID, ss.ID)
 		s.clearCookie(w, s.sessionCookie())
-		return store.Session{}, store.User{}, false
+		return store.Session{}, store.User{}, false, nil
 	}
 	if now.Sub(ss.LastSeenAt) > sessionTouchEvery {
 		if err := s.st.TouchSession(ctx, ss.ID); err != nil {
 			s.log.Error("session touch", "err", err)
 		}
 	}
-	return ss, u, true
+	return ss, u, true, nil
 }
 
 // startSession signs u in on this device and responds with the session.
@@ -219,7 +219,9 @@ func (s *Server) dummy() string {
 
 func (s *Server) getSession(w http.ResponseWriter, r *http.Request, _ *call) error {
 	csrf := s.ensureCSRF(w, r)
-	if _, u, signedIn := s.authenticate(w, r); signedIn {
+	if _, u, signedIn, err := s.authenticate(w, r); err != nil {
+		return err
+	} else if signedIn {
 		return ok(w, sessionView{Authenticated: true, User: viewMe(u), CSRF: csrf})
 	}
 	return ok(w, sessionView{CSRF: csrf})

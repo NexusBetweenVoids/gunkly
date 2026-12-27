@@ -1,11 +1,13 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/db"
@@ -20,17 +22,31 @@ import (
 // ErrNoNextOccurrence is returned by SkipChore when the series has ended.
 var ErrNoNextOccurrence = errors.New("store: no next occurrence")
 
+// occurrence is where a chore stands in its schedule (see the Chore fields).
+type occurrence struct {
+	due                           schedule.Date
+	series                        string
+	skippedFrom, skippedSeriesDue string
+}
+
 // SnoozeChore moves the chore's current occurrence to the local date until,
-// which must not be before today in the household zone (ErrInvalid). Member
-// or owner. Archived chores are ErrConflict. The read, the computation and the
-// write happen in one transaction (the chore row is locked on Postgres), so a
-// concurrent edit is never overwritten.
+// which must not be before today in the household zone (ErrInvalid). The later
+// dates of a fixed schedule stay where they were. Member or owner. Archived
+// chores are ErrConflict. The read, the computation and the write happen in one
+// transaction (the chore row is locked on Postgres), so a concurrent edit is
+// never overwritten.
 func (s *Store) SnoozeChore(ctx context.Context, a Actor, householdID, choreID string, until schedule.Date) (Chore, error) {
-	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreSnoozed, func(_ Chore, _ *time.Location, today schedule.Date) (schedule.Date, error) {
+	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreSnoozed, func(c Chore, today schedule.Date) (occurrence, error) {
 		if until.Before(today) || until.Year > 9000 {
-			return schedule.Date{}, ErrInvalid
+			return occurrence{}, ErrInvalid
 		}
-		return until, nil
+		o := occurrence{due: until}
+		if c.Kind == KindRecurring && c.Anchor == AnchorFromScheduled {
+			if o.series = cmp.Or(c.SeriesDue, c.DueDate); o.series == until.String() {
+				o.series = "" // back on its own date
+			}
+		}
+		return o, nil
 	})
 }
 
@@ -39,45 +55,49 @@ func (s *Store) SnoozeChore(ctx context.Context, a Actor, householdID, choreID s
 // ErrInvalid, an ended series ErrNoNextOccurrence. Member or owner; archived
 // chores are ErrConflict. Transactional like SnoozeChore.
 func (s *Store) SkipChore(ctx context.Context, a Actor, householdID, choreID string) (Chore, error) {
-	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreSkipped, func(c Chore, _ *time.Location, today schedule.Date) (schedule.Date, error) {
+	return s.SkipOccurrence(ctx, a, householdID, choreID, nil)
+}
+
+// SkipOccurrence is SkipChore for one occurrence only, like CompleteOccurrence.
+func (s *Store) SkipOccurrence(ctx context.Context, a Actor, householdID, choreID string, n *int64) (Chore, error) {
+	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreSkipped, func(c Chore, today schedule.Date) (occurrence, error) {
+		if n != nil && *n != c.Occurrence {
+			return occurrence{}, ErrStale
+		}
 		rule, err := RuleOf(c)
 		if err != nil {
-			return schedule.Date{}, err
+			return occurrence{}, err
 		}
-		cur, perr := schedule.ParseDate(c.DueDate)
-		if rule == nil || perr != nil {
-			return schedule.Date{}, ErrInvalid // one-off chores do not repeat
+		cur, series, derr := c.dates()
+		if rule == nil || derr != nil {
+			return occurrence{}, ErrInvalid // one-off chores do not repeat
 		}
-		next, found := schedule.NextDue(rule, schedule.FromScheduled, cur, today)
+		next, found := schedule.NextDue(rule, schedule.FromScheduled, series, schedule.Latest(cur, today))
 		if !found {
-			return schedule.Date{}, ErrNoNextOccurrence
+			return occurrence{}, ErrNoNextOccurrence
 		}
-		return next, nil
+		return occurrence{due: next, skippedFrom: c.DueDate, skippedSeriesDue: c.SeriesDue}, nil
 	})
 }
 
-// UndoSkip moves a chore back to due, the date it had before SkipChore. Skipping
-// from that date must lead to the current one; otherwise the chore was
-// completed, moved or edited since and it is ErrConflict. One-off chores are ErrInvalid. Member or owner;
-// archived chores are ErrConflict. Transactional like SnoozeChore.
+// UndoSkip moves a chore back to due, the date it had before SkipChore. It is
+// ErrConflict unless that skip is the last thing that happened to the due date:
+// a completion, snooze or new schedule since stands. Member or owner; archived
+// chores are ErrConflict. Transactional like SnoozeChore.
 func (s *Store) UndoSkip(ctx context.Context, a Actor, householdID, choreID string, due schedule.Date) (Chore, error) {
-	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreUpdated, func(c Chore, _ *time.Location, today schedule.Date) (schedule.Date, error) {
-		rule, err := RuleOf(c)
-		if err != nil {
-			return schedule.Date{}, err
+	return s.moveOccurrence(ctx, a, householdID, choreID, EventChoreUpdated, func(c Chore, _ schedule.Date) (occurrence, error) {
+		if c.Kind == KindOneOff || due.Year < 1 || due.Year > 9000 {
+			return occurrence{}, ErrInvalid
 		}
-		if rule == nil || due.Year < 1 || due.Year > 9000 {
-			return schedule.Date{}, ErrInvalid
+		if c.skippedFrom != due.String() {
+			return occurrence{}, ErrConflict
 		}
-		if next, found := schedule.NextDue(rule, schedule.FromScheduled, due, today); !found || next.String() != c.DueDate {
-			return schedule.Date{}, ErrConflict
-		}
-		return due, nil
+		return occurrence{due: due, series: c.skippedSeriesDue}, nil
 	})
 }
 
 func (s *Store) moveOccurrence(ctx context.Context, a Actor, householdID, choreID, event string,
-	pick func(c Chore, loc *time.Location, today schedule.Date) (schedule.Date, error)) (Chore, error) {
+	pick func(c Chore, today schedule.Date) (occurrence, error)) (Chore, error) {
 	var out Chore
 	err := s.write(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
 		if err := t.lockChore(ctx, householdID, choreID); err != nil {
@@ -94,12 +114,13 @@ func (s *Store) moveOccurrence(ctx context.Context, a Actor, householdID, choreI
 		if err != nil {
 			return err
 		}
-		d, err := pick(c, loc, schedule.DateOf(s.now(), loc))
+		o, err := pick(c, schedule.DateOf(s.now(), loc))
 		if err != nil {
 			return err
 		}
-		if err := t.execOne(ctx, "UPDATE chores SET due_date = ?, next_due = ?, updated_at = ? WHERE id = ? AND household_id = ?",
-			d.String(), ms(OccurrenceInstant(d, loc)), s.nowMS(), choreID, householdID); err != nil {
+		if err := t.execOne(ctx, `UPDATE chores SET occurrence = occurrence + 1, due_date = ?, next_due = ?, series_due = ?, skipped_from = ?, skipped_series_due = ?, updated_at = ?
+			WHERE id = ? AND household_id = ?`, o.due.String(), ms(OccurrenceInstant(o.due, loc)), nullStr(o.series), nullStr(o.skippedFrom),
+			nullStr(o.skippedSeriesDue), s.nowMS(), choreID, householdID); err != nil {
 			return err
 		}
 		if err := t.finishState(ctx, householdID, choreID, &out); err != nil {
@@ -189,7 +210,14 @@ func (t *tx) lockChore(ctx context.Context, householdID, choreID string) error {
 // row lock (so concurrent completions cannot work from a stale due date). Member or owner. Archived
 // chores are ErrConflict. It returns the completion and the updated chore.
 func (s *Store) CompleteChoreAuto(ctx context.Context, a Actor, householdID, choreID, note, source, tokenID string) (Completion, Chore, error) {
-	if len(note) > 2000 || source != SourceApp && source != SourceAPIToken && source != SourceOAuth {
+	return s.CompleteOccurrence(ctx, a, householdID, choreID, nil, note, source, tokenID)
+}
+
+// CompleteOccurrence is CompleteChoreAuto for one occurrence only (Chore.Occurrence):
+// ErrStale when the chore has been done, moved or rescheduled since, so that two people
+// (or a double tap) cannot complete one occurrence twice. nil = whichever is due.
+func (s *Store) CompleteOccurrence(ctx context.Context, a Actor, householdID, choreID string, occurrence *int64, note, source, tokenID string) (Completion, Chore, error) {
+	if len(note) > 2000 || strings.ContainsRune(note, 0) || source != SourceApp && source != SourceAPIToken && source != SourceOAuth {
 		return Completion{}, Chore{}, ErrInvalid
 	}
 	var comp Completion
@@ -201,6 +229,9 @@ func (s *Store) CompleteChoreAuto(ctx context.Context, a Actor, householdID, cho
 		c, err := t.chore(ctx, householdID, choreID)
 		if err != nil {
 			return err
+		}
+		if occurrence != nil && *occurrence != c.Occurrence {
+			return ErrStale
 		}
 		loc, err := t.zone(ctx, householdID)
 		if err != nil {

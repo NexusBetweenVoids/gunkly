@@ -132,6 +132,7 @@ func (a *app) migrate(ctx context.Context) error {
 	if err != nil || len(pending) == 0 {
 		return err
 	}
+	snapshot := ""
 	if a.db.Dialect == db.SQLite && a.dbExisted {
 		dir := filepath.Join(filepath.Dir(a.sqlitePath), "backups")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -142,8 +143,14 @@ func (a *app) migrate(ctx context.Context) error {
 			return fmt.Errorf("pre-migration snapshot: %w", err)
 		}
 		a.log.Info("pre-migration snapshot written", "path", dst)
+		snapshot = dst
 	}
 	if err := a.db.Migrate(ctx); err != nil {
+		// Nothing was changed: the snapshot is only a copy, and a container that keeps
+		// restarting would fill the disk with them.
+		if left, perr := a.db.Pending(ctx); snapshot != "" && perr == nil && len(left) == len(pending) {
+			_ = os.Remove(snapshot)
+		}
 		return err
 	}
 	a.log.Info("migrations applied", "versions", pending)

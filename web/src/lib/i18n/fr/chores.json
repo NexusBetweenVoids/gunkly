@@ -43,6 +43,7 @@
   "chore.link": "Lien",
   "chore.linkHint": "Une adresse web (http ou https), par exemple une page de conseils.",
   "chore.linkInvalid": "Saisis une adresse web commençant par http:// ou https://.",
+  "chore.sessionEnded": "Ta session a expiré. Reconnecte-toi dans un autre onglet, puis enregistre ici.",
   "chore.template": "Partir d’un modèle",
   "chore.namePlaceholder": "Par exemple : arroser les plantes",
   "chore.templateMore": "Plus…",

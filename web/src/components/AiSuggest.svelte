@@ -27,7 +27,7 @@
   let text = $state('');
   let busy = $state(false);
   let err = $state('');
-  let list = $state<(Suggestion & { added?: boolean })[] | null>(null);
+  let list = $state<(Suggestion & { added?: boolean; adding?: boolean })[] | null>(null);
   let dropped = $state(0);
 
   const FAIL: Record<string, Key> = {
@@ -55,14 +55,19 @@
     }
   }
 
-  async function add(s: Suggestion & { added?: boolean }): Promise<void> {
+  async function add(s: Suggestion & { added?: boolean; adding?: boolean }): Promise<void> {
+    if (s.adding || s.added) return; // tapped twice
+    s.adding = true;
     err = '';
     try {
-      await api('POST', `${base}/chores`, { ...s, reminderTime: s.reminderTime ?? undefined });
+      const { adding: _, ...chore } = s;
+      await api('POST', `${base}/chores`, { ...chore, reminderTime: s.reminderTime ?? undefined });
       s.added = true;
       toast(t('ai.added', { name: s.name }));
     } catch (x) {
       err = failure(x).message;
+    } finally {
+      s.adding = false;
     }
   }
 

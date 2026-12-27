@@ -87,13 +87,17 @@
   const everyone = $derived(members.map((m) => m.displayName));
   const turnName = (c: Chore) => (c.rotation && c.turnUserId ? memberName(c.turnUserId) : '');
 
+  const completing = new Set<string>();
   async function done(c: Chore): Promise<void> {
+    if (completing.has(c.id)) return; // tapped twice: the row stays until the list has loaded again
+    completing.add(c.id);
     doneErr = '';
     try {
-      await completeChore(base, c, () => version++, (m) => (doneErr = m));
+      await completeChore(base, c, (m) => (doneErr = m));
     } catch (x) {
       doneErr = failure(x).message;
     }
+    completing.delete(c.id);
     version++;
   }
   $effect(() => {

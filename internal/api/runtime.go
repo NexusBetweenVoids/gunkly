@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"maps"
 	"net/http"
 	netmail "net/mail"
 	"strconv"
@@ -31,6 +32,7 @@ type runtimeServices struct {
 	metricsOn   bool
 	// Why a configured service is not running (shown to admins): "" when fine.
 	emailProblem, ssoProblem string
+	vals                     map[string]string // the configuration they were built from
 }
 
 func (s *Server) cur() *runtimeServices { return s.rt.Load() }
@@ -60,8 +62,19 @@ func (s *Server) applyConfig(ctx context.Context) error {
 			cfg.fromEnv[k] = true
 		}
 	}
-	s.rt.Store(s.buildServices(cfg))
+	rs := s.buildServices(cfg)
+	rs.vals = cfg.vals
+	s.rt.Store(rs)
 	return nil
+}
+
+// RefreshConfig applies settings that another instance on the same database changed.
+func (s *Server) RefreshConfig(ctx context.Context) error {
+	cfg, err := s.config(ctx, true)
+	if err != nil || maps.Equal(cfg.vals, s.cur().vals) {
+		return err
+	}
+	return s.applyConfig(ctx)
 }
 
 // envOnlyConfig is the configuration before the database has been read: only
@@ -90,7 +103,7 @@ func (s *Server) envOnlyConfig() cfgSnapshot {
 	if s.envSvc.metricsToken != "" {
 		out.fromEnv["metrics.token"] = true
 	}
-	if s.envSvc.powMax != 0 {
+	if n := s.envSvc.powMax; n != 0 && n != auth.DefaultPoWMaxNumber { // the default is not a choice made there
 		out.fromEnv["signup.pow_max"] = true
 	}
 	return out

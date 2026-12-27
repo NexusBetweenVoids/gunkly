@@ -15,7 +15,7 @@ import (
 
 // SetPassword replaces the user's password hash, revokes every session except
 // keepSessionID (empty revokes all) and deletes the mark-done links addressed
-// to the user and every API token of the user, all in one transaction: a failure leaves the old password and
+// to the user, open password-reset and email-change links and every API token of the user, all in one transaction: a failure leaves the old password and
 // sessions intact rather than a half-applied change.
 func (s *Store) SetPassword(ctx context.Context, userID, hash, keepSessionID string) error {
 	return s.inTx(ctx, true, func(t *tx) error { return t.setPassword(ctx, userID, hash, keepSessionID, s.nowMS()) })
@@ -32,6 +32,11 @@ func (t *tx) setPassword(ctx context.Context, userID, hash, keepSessionID string
 		return err
 	}
 	if _, err := t.exec(ctx, "DELETE FROM mark_done_tokens WHERE user_id = ?", userID); err != nil {
+		return err
+	}
+	// Whoever had the old password may have asked for a reset link or an email change: neither may outlive it.
+	if _, err := t.exec(ctx, "DELETE FROM user_tokens WHERE user_id = ? AND (purpose = ? OR purpose = ? AND new_email IS NOT NULL)",
+		userID, tokenResetPassword, tokenVerifyEmail); err != nil {
 		return err
 	}
 	return t.revokeUserTokens(ctx, userID, "password_change", now)

@@ -43,6 +43,7 @@
   "chore.link": "Link",
   "chore.linkHint": "Eine Webadresse (http oder https), zum Beispiel eine Anleitung.",
   "chore.linkInvalid": "Gib eine Webadresse ein, die mit http:// oder https:// beginnt.",
+  "chore.sessionEnded": "Deine Sitzung ist abgelaufen. Melde dich in einem anderen Tab erneut an und speichere dann hier.",
   "chore.template": "Mit einer Vorlage starten",
   "chore.namePlaceholder": "z. B. Pflanzen gießen",
   "chore.templateMore": "Mehr …",

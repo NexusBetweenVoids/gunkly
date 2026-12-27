@@ -93,6 +93,7 @@ type Options struct {
 type Server struct {
 	st *store.Store
 
+	unreadable    sync.Map     // config secrets that cannot be decrypted, by key: logged once
 	baseURLWarned atomic.Int64 // unix time of the last base-URL mismatch warning
 	limits        *limits.Service
 	keyring       *auth.Keyring

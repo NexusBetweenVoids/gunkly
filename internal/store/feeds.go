@@ -53,6 +53,13 @@ func (s *Store) CreateFeed(ctx context.Context, a Actor, householdID string, max
 	return f, token, nil
 }
 
+// CountFeeds counts the user's active feeds in all households.
+func (s *Store) CountFeeds(ctx context.Context, userID string) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, s.d.Rebind("SELECT count(*) FROM calendar_feeds WHERE user_id = ? AND revoked_at IS NULL"), userID).Scan(&n)
+	return n, err
+}
+
 // ListFeeds lists the actor's active feeds in the household.
 func (s *Store) ListFeeds(ctx context.Context, a Actor, householdID string) ([]Feed, error) {
 	var out []Feed

@@ -213,7 +213,7 @@ func (t *tx) acceptInvite(ctx context.Context, userID, tokenHash string, lim Joi
 	if t.d == db.Postgres {
 		// Serialise with other membership changes in this household (see manage).
 		var id string
-		if err := t.queryRow(ctx, "SELECT id FROM households WHERE id = ? FOR UPDATE", j.HouseholdID).Scan(&id); err != nil {
+		if err := t.queryRow(ctx, "SELECT id FROM households WHERE id = ? FOR NO KEY UPDATE", j.HouseholdID).Scan(&id); err != nil {
 			return Joined{}, notFound(err)
 		}
 	}

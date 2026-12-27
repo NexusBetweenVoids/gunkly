@@ -419,7 +419,11 @@ type consentPage struct {
 // sessionUser authenticates the browser session for the HTML routes, or reports
 // that there is none.
 func (s *Server) sessionUser(w http.ResponseWriter, r *http.Request) (store.Session, store.User, bool) {
-	return s.authenticate(w, r)
+	ss, u, signedIn, err := s.authenticate(w, r)
+	if err != nil {
+		s.log.Error("session lookup", "err", err)
+	}
+	return ss, u, signedIn
 }
 
 func userLocale(u store.User, r *http.Request) string {

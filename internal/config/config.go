@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	gmail "github.com/NexusBetweenVoids/gunkly/internal/mail"
 	"log/slog"
 	"net/mail"
 	"net/netip"
@@ -114,6 +115,9 @@ var OverrideVars = []string{
 	"GUNKLY_UPDATE_WEBHOOK_URL", "GUNKLY_UPDATE_WEBHOOK_TOKEN", "GUNKLY_UPDATE_WEBHOOK_KIND",
 }
 
+// UpdateWebhookKinds are the updaters the "Update now" button can call.
+var UpdateWebhookKinds = []string{"watchtower", "portainer", "dockhand", "other"}
+
 func Load(lookup func(string) string) (*Config, error) {
 	get := func(k string) string { return strings.TrimSpace(lookup("GUNKLY_" + k)) }
 	var errs []error
@@ -198,6 +202,11 @@ func Load(lookup func(string) string) (*Config, error) {
 		c.ShutdownTimeout = d
 	}
 
+	boolean("AI_ENABLED", false) // internal/api reads it
+	if v := strings.ToLower(get("UPDATE_WEBHOOK_KIND")); v != "" && !slices.Contains(UpdateWebhookKinds, v) {
+		fail("GUNKLY_UPDATE_WEBHOOK_KIND: must be one of %s", strings.Join(UpdateWebhookKinds, ", "))
+	}
+
 	c.OIDC = loadOIDC(get, lookup, c, fail)
 	if get("SSO_ONLY") != "" {
 		if boolean("SSO_ONLY", false) {
@@ -248,8 +257,8 @@ func Load(lookup func(string) string) (*Config, error) {
 		fail("GUNKLY_EMAIL_ENABLED requires GUNKLY_SMTP_HOST and GUNKLY_SMTP_FROM")
 	}
 	if c.EmailEnabled && c.SMTP.From != "" {
-		if _, err := mail.ParseAddress(c.SMTP.From); err != nil {
-			fail("GUNKLY_SMTP_FROM: not a valid address")
+		if a, err := mail.ParseAddress(c.SMTP.From); err != nil || !gmail.PlainAddress(a.Address) {
+			fail("GUNKLY_SMTP_FROM: not an address email can be sent from (like gunkly@example.com)")
 		}
 	}
 	if c.EmailEnabled && c.BaseURL == "" {

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -32,6 +33,8 @@ func viewCompletion(c store.Completion) completionView {
 func (s *Server) completeChore(w http.ResponseWriter, r *http.Request, c *call) error {
 	var in struct {
 		Note string `json:"note"`
+		// Occurrence, when sent, is the one meant: 409 chore_changed if the chore was done, moved or rescheduled since.
+		Occurrence *int64 `json:"occurrence"`
 	}
 	if r.ContentLength != 0 {
 		if err := decode(r, &in); err != nil {
@@ -45,7 +48,10 @@ func (s *Server) completeChore(w http.ResponseWriter, r *http.Request, c *call) 
 	if c.tok != nil {
 		source, tokenID = store.SourceAPIToken, c.tok.ID
 	}
-	comp, ch, err := s.st.CompleteChoreAuto(r.Context(), c.actor(), c.hh, r.PathValue("chore"), in.Note, source, tokenID)
+	comp, ch, err := s.st.CompleteOccurrence(r.Context(), c.actor(), c.hh, r.PathValue("chore"), in.Occurrence, in.Note, source, tokenID)
+	if errors.Is(err, store.ErrStale) {
+		return errf(http.StatusConflict, "chore_changed")
+	}
 	if err != nil {
 		return err
 	}
@@ -145,7 +151,18 @@ func (s *Server) snoozeChore(w http.ResponseWriter, r *http.Request, c *call) er
 // skipChore advances a recurring chore to its next occurrence after today (and
 // after the current one) without recording a completion.
 func (s *Server) skipChore(w http.ResponseWriter, r *http.Request, c *call) error {
-	ch, err := s.st.SkipChore(r.Context(), c.actor(), c.hh, r.PathValue("chore"))
+	var in struct {
+		Occurrence *int64 `json:"occurrence"` // as in completeChore
+	}
+	// This route used to ignore its body: anything else in it still is.
+	var wrong *json.UnmarshalTypeError
+	if errors.As(json.NewDecoder(r.Body).Decode(&in), &wrong) && wrong.Field == "occurrence" {
+		return errInvalid
+	}
+	ch, err := s.st.SkipOccurrence(r.Context(), c.actor(), c.hh, r.PathValue("chore"), in.Occurrence)
+	if errors.Is(err, store.ErrStale) {
+		return errf(http.StatusConflict, "chore_changed")
+	}
 	if errors.Is(err, store.ErrNoNextOccurrence) {
 		return errf(http.StatusConflict, "no_next_occurrence")
 	}

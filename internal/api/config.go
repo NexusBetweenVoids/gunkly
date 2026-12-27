@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/NexusBetweenVoids/gunkly/internal/config"
+	gmail "github.com/NexusBetweenVoids/gunkly/internal/mail"
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
 )
 
@@ -114,7 +116,7 @@ func ConfigAD(key string) []byte { return cfgAD(key) }
 // when GUNKLY_EMAIL_ENABLED is true: the SMTP variables never did anything
 // without it, and many .env files carry placeholder SMTP values.
 func (s *Server) envGroups() map[string]bool {
-	out := map[string]bool{"email": strings.EqualFold(s.env["GUNKLY_EMAIL_ENABLED"], "true")}
+	out := map[string]bool{"email": envBool(s.env["GUNKLY_EMAIL_ENABLED"]) == "true"}
 	for _, f := range cfgFields {
 		if _, ok := s.env[f.env]; ok && f.group != "" && f.group != "email" {
 			out[f.group] = true
@@ -134,7 +136,25 @@ func (s *Server) envValue(f cfgField) (string, bool) {
 	if f.key == "signup.pow_max" && v == "250000" {
 		return "", false
 	}
-	return v, true
+	return s.envRaw(f), true
+}
+
+// envRaw is the field's environment value as the configuration stores it.
+func (s *Server) envRaw(f cfgField) string {
+	if f.kind == cfgBool {
+		return envBool(s.env[f.env])
+	}
+	if f.key == "updates.webhook_kind" {
+		return strings.ToLower(strings.TrimSpace(s.env[f.env]))
+	}
+	return s.env[f.env]
+}
+
+// envBool writes a boolean variable as "true" or "false": 1, t, TRUE and so on
+// count, like for the other variables (internal/config).
+func envBool(v string) string {
+	b, err := strconv.ParseBool(strings.TrimSpace(v))
+	return strconv.FormatBool(b && err == nil)
 }
 
 // cfgSnapshot is the effective configuration: environment first, then the
@@ -161,7 +181,7 @@ func (s *Server) config(ctx context.Context, withSecrets bool) (cfgSnapshot, err
 	for _, f := range cfgFields {
 		if v, ok := s.envValue(f); ok || envGroup[f.group] {
 			if !ok {
-				v = s.env[f.env] // a field of a group the environment sets
+				v = s.envRaw(f) // a field of a group the environment sets
 			}
 			out.fromEnv[f.key] = true
 			if f.kind != cfgSecret || withSecrets {
@@ -184,7 +204,9 @@ func (s *Server) config(ctx context.Context, withSecrets bool) (cfgSnapshot, err
 		if withSecrets {
 			pt, err := s.keyring.Decrypt(v, cfgAD(f.key))
 			if err != nil {
-				s.log.Error("config secret unreadable (was its secret key removed?)", "key", f.key, "err", err)
+				if old, seen := s.unreadable.Swap(f.key, v); !seen || old != v { // read again every 30 seconds: say it once
+					s.log.Error("config secret unreadable (was its secret key removed?)", "key", f.key, "err", err)
+				}
 				delete(out.stored, f.key)
 				continue
 			}
@@ -325,14 +347,14 @@ func validSMTPHost(v string) bool {
 
 // validFrom: "Name <addr@host>" or a bare address.
 func validFrom(v string) bool {
-	_, err := mail.ParseAddress(v)
-	return err == nil && len(v) <= 320
+	a, err := mail.ParseAddress(v)
+	return err == nil && len(v) <= 320 && gmail.PlainAddress(a.Address) // as sending asks (internal/mail)
 }
 
 func validTLSMode(v string) bool { return v == "starttls" || v == "tls" || v == "none" }
 
 func validUpdateKind(v string) bool {
-	return v == "watchtower" || v == "portainer" || v == "dockhand" || v == "other"
+	return slices.Contains(config.UpdateWebhookKinds, v)
 }
 
 // validIssuer matches the environment rule: https, or http only for localhost.

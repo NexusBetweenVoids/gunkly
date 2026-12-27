@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/db"
@@ -519,9 +520,25 @@ func (t *tx) emitWebhook(ctx context.Context, householdID, event string, ev webh
 // date ended (local midnight after it, household zone) in [from, to). The
 // event ID derives from the chore and its due date, so a repeated window, a
 // restart or a second instance queues nothing twice. System use: the
-// scheduler.
+// scheduler. When earlier windows failed, it goes back to where the last one that
+// succeeded ended.
 func (s *Store) EmitOverdueWebhooks(ctx context.Context, from, to time.Time) error {
+	var done time.Time
+	if err := s.inTx(ctx, true, func(t *tx) (err error) {
+		if done, err = t.tickAt(ctx, overdueTickKey); err != nil || !done.IsZero() {
+			return err
+		}
+		return t.setTickAt(ctx, overdueTickKey, from, s.nowMS()) // on its own: also there when the rest fails
+	}); err != nil {
+		return err
+	}
+	if !done.IsZero() && done.Before(from) {
+		from = done
+	}
 	return s.inTx(ctx, true, func(t *tx) error {
+		if err := t.setTickAt(ctx, overdueTickKey, to, s.nowMS()); err != nil {
+			return err
+		}
 		on, err := t.webhooksEnabled(ctx)
 		if err != nil || !on {
 			return err
@@ -586,56 +603,55 @@ type ClaimedWebhookDelivery struct {
 
 // ClaimWebhookDeliveries leases up to limit pending deliveries due at now: the
 // next attempt moves to now+lease, so a crashed sender's claims are retried
-// after the lease. Deliveries of a webhook that is off are dropped.
-func (s *Store) ClaimWebhookDeliveries(ctx context.Context, now time.Time, lease time.Duration, limit int) ([]ClaimedWebhookDelivery, error) {
+// after the lease. At most perHook of them go to one webhook, and none to the busy
+// ones, so a slow server does not hold up the others. Deliveries of a webhook that is off are dropped.
+func (s *Store) ClaimWebhookDeliveries(ctx context.Context, now time.Time, lease time.Duration, limit, perHook int, busy ...string) ([]ClaimedWebhookDelivery, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 	var out []ClaimedWebhookDelivery
 	err := s.inTx(ctx, true, func(t *tx) error {
 		out = nil
-		q := `SELECT d.id, d.webhook_id, d.household_id, d.event_id, d.event_type, d.payload, d.attempts, w.url_ciphertext, w.secret_ciphertext, w.active
+		if _, err := t.exec(ctx, "DELETE FROM webhook_deliveries WHERE status = 'pending' AND webhook_id IN (SELECT id FROM webhooks WHERE active = FALSE)"); err != nil {
+			return err
+		}
+		skip, args := "", []any{now.UnixMilli()}
+		if len(busy) > 0 {
+			skip = " AND webhook_id NOT IN (?" + strings.Repeat(", ?", len(busy)-1) + ")"
+			for _, id := range busy {
+				args = append(args, id)
+			}
+		}
+		q := `SELECT d.id, d.webhook_id, d.household_id, d.event_id, d.event_type, d.payload, d.attempts, w.url_ciphertext, w.secret_ciphertext
 			FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
-			WHERE d.status = 'pending' AND d.next_attempt_at <= ? ORDER BY d.next_attempt_at, d.id LIMIT ?`
+			WHERE d.status = 'pending' AND w.active = TRUE AND d.id IN (SELECT x.id FROM (SELECT id, ROW_NUMBER() OVER (PARTITION BY webhook_id ORDER BY next_attempt_at, id) AS n
+				FROM webhook_deliveries WHERE status = 'pending' AND next_attempt_at <= ?` + skip + `) x WHERE x.n <= ?) ORDER BY d.next_attempt_at, d.id LIMIT ?`
 		if t.d == db.Postgres {
 			q += " FOR UPDATE OF d SKIP LOCKED"
 		}
-		type row struct {
-			c      ClaimedWebhookDelivery
-			active bool
-		}
-		var rs []row
 		err := func() error {
-			rows, err := t.query(ctx, q, now.UnixMilli(), limit)
+			rows, err := t.query(ctx, q, append(args, perHook, limit)...)
 			if err != nil {
 				return err
 			}
 			defer rows.Close()
 			for rows.Next() {
-				var r row
-				c := &r.c
+				var c ClaimedWebhookDelivery
 				if err := rows.Scan(&c.ID, &c.WebhookID, &c.HouseholdID, &c.EventID, &c.EventType, &c.Payload, &c.Attempts,
-					&c.URLCiphertext, &c.SecretCiphertext, &r.active); err != nil {
+					&c.URLCiphertext, &c.SecretCiphertext); err != nil {
 					return err
 				}
-				rs = append(rs, r)
+				out = append(out, c)
 			}
 			return rows.Err()
 		}()
 		if err != nil {
 			return err
 		}
-		for _, r := range rs {
-			if !r.active {
-				if _, err := t.exec(ctx, "DELETE FROM webhook_deliveries WHERE id = ? AND status = 'pending'", r.c.ID); err != nil {
-					return err
-				}
-				continue
-			}
-			if _, err := t.exec(ctx, "UPDATE webhook_deliveries SET next_attempt_at = ? WHERE id = ?", now.Add(lease).UnixMilli(), r.c.ID); err != nil {
+		for _, c := range out {
+			if _, err := t.exec(ctx, "UPDATE webhook_deliveries SET next_attempt_at = ? WHERE id = ?", now.Add(lease).UnixMilli(), c.ID); err != nil {
 				return err
 			}
-			out = append(out, r.c)
 		}
 		return nil
 	})

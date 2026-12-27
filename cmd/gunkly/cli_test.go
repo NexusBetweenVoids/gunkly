@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -188,6 +189,9 @@ func TestAdminReset2FA(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "ann") {
 		t.Fatalf("output: %q", out.String())
+	}
+	if evs, err := a.store.ListAuditForUser(ctx, u.ID, 10); err != nil || !slices.ContainsFunc(evs, func(e store.AuditEvent) bool { return e.Event == store.AuditTOTPDisable }) {
+		t.Errorf("not in the person's own log: %+v, %v", evs, err)
 	}
 }
 
@@ -439,6 +443,29 @@ func TestMigrateSnapshotsExistingSQLite(t *testing.T) {
 	snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "pre-migrate-*.db"))
 	if len(snaps) != 1 {
 		t.Fatalf("snapshots: %v", snaps)
+	}
+}
+
+// A migration that fails before it changed anything leaves no snapshot behind: a
+// container that keeps restarting would fill the disk.
+func TestFailedMigrationKeepsNoSnapshot(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gunkly.db")
+	d, err := db.Open(ctx, "sqlite://"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if _, err := d.ExecContext(ctx, "CREATE TABLE users (x TEXT)"); err != nil { // in the way of the first migration
+		t.Fatal(err)
+	}
+	a := &app{db: d, store: store.New(d), log: slog.New(slog.NewTextHandler(io.Discard, nil)), sqlitePath: path, dbExisted: true}
+	if err := a.migrate(ctx); err == nil {
+		t.Fatal("migrated over an existing table")
+	}
+	if snaps, _ := filepath.Glob(filepath.Join(dir, "backups", "*")); len(snaps) != 0 {
+		t.Errorf("left behind: %v", snaps)
 	}
 }
 

@@ -13,7 +13,9 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"mime"
 	"net"
+	"net/mail"
 	"net/textproto"
 	"strings"
 	"sync/atomic"
@@ -256,12 +258,12 @@ func TestSendGoesThroughEgressGuard(t *testing.T) {
 
 func TestSanitising(t *testing.T) {
 	for _, a := range []string{"ann@example.com", "a.b+tag@mail.example.org"} {
-		if !plainAddress(a) {
+		if !PlainAddress(a) {
 			t.Errorf("%q should be accepted", a)
 		}
 	}
 	for _, a := range []string{"", "ann", "a b@example.com", "<a@example.com>", "a@b", "a@exa mple.com", "\"x\"@example.com", "a@example.com\r\nBcc: x@y.z", "a@-example.com"} {
-		if plainAddress(a) {
+		if PlainAddress(a) {
 			t.Errorf("%q should be refused", a)
 		}
 	}
@@ -281,4 +283,36 @@ func TestSendIgnoresFailedQuit(t *testing.T) {
 		t.Fatalf("accepted message reported as failed: %v", err)
 	}
 	wait(t, f)
+}
+
+// A long name in another script stays under the line limit and reads the same.
+func TestLongSubjectIsFolded(t *testing.T) {
+	f := startSMTP(t, nil, false)
+	want := strings.Repeat("洗碗", 100)
+	if err := sender(f, "none").Send(context.Background(), Message{To: "a@example.com", Subject: want, Body: "x"}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := mail.ReadMessage(strings.NewReader(wait(t, f).data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := new(mime.WordDecoder).DecodeHeader(m.Header.Get("Subject"))
+	if err != nil || got != want {
+		t.Errorf("subject reads %q (%v)", got, err)
+	}
+	b, err := build(&mail.Address{Address: "a@example.com"}, &mail.Address{Address: "b@example.com"}, want, "x", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range strings.Split(string(b), "\r\n") {
+		if len(l) > 100 { // the hard limit is 998
+			t.Errorf("line of %d bytes", len(l))
+		}
+	}
+}
+
+func TestBracketedIPv6Host(t *testing.T) {
+	if got := New(Config{Host: "[::1]", Port: 25}, nil).cfg.Host; got != "::1" {
+		t.Errorf("host %q, want ::1", got)
+	}
 }

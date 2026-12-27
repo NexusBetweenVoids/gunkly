@@ -1,5 +1,6 @@
-import { api, ApiError } from './api';
+import { api, ApiError, onSignedOut } from './api';
 import { useLanguage } from './i18n';
+import { guarded } from './router.svelte';
 import type { Household, Instance, Me, SessionView } from './types';
 
 const HH_KEY = 'gunkly.household';
@@ -67,14 +68,24 @@ if (typeof document !== 'undefined') {
   });
 }
 
-/** Adopt a signed-in session response and load what the shell needs. */
-export async function adopt(s: SessionView): Promise<void> {
+/**
+ * Adopt a signed-in session response and load what the shell needs. Loads the page again when the
+ * account has another language, unless `stay`: then the caller does that (useLanguage) when it is done.
+ */
+export async function adopt(s: SessionView, stay = false): Promise<void> {
   app.user = s.user ?? null;
   app.ended = false;
   app.setupNeeded = false;
-  if (app.user && useLanguage(app.user.locale)) return; // reloading in the account's language
+  if (app.user && !stay && useLanguage(app.user.locale)) return; // reloading in the account's language
   if (app.user) await refreshHouseholds().catch(() => {});
 }
+
+// The session ended elsewhere (expired, or signed out from another device): on to the sign-in
+// page, and back here after it. Automatic single sign-on may do that by itself. A form with unsaved
+// input stays: it says to sign in again.
+onSignedOut(() => {
+  if (app.user && !guarded()) [app.user, app.households, app.hhId] = [null, [], ''];
+});
 
 export async function bootstrap(): Promise<void> {
   try {
@@ -101,13 +112,25 @@ export function clearSession(): void {
 /** Where signing out ends: the sign-in page, without automatic single sign-on (it would sign right back in). */
 export const SIGNED_OUT = '/signin?auto=0';
 
-export async function signOut(): Promise<void> {
-  // Push belongs to the signed-in person, so this device stops receiving it
-  // (OF-3). Best effort and bounded: signing out never waits on it for long.
+/**
+ * Push belongs to the signed-in person, so a device that signs out stops receiving
+ * it (OF-3). Best effort and bounded: signing out never waits on it for long.
+ */
+async function stopPush(): Promise<void> {
   if ('PushManager' in window && 'serviceWorker' in navigator) {
     const off = import('./push').then((p) => p.pushOffOnThisDevice()).catch(() => {});
     await Promise.race([off, new Promise((r) => setTimeout(r, 3000))]);
   }
-  await api<void>('DELETE', '/session').catch(() => {});
+}
+
+/** `session` is this device's own. Throws when the server could not be told: then it is still signed in. */
+export async function signOut(session = '/session'): Promise<void> {
+  app.ended = true; // first: when the session is already over, stopping push finds out
+  await stopPush();
+  await api<void>('DELETE', session).catch((x: unknown) => {
+    if (x instanceof ApiError && x.status === 401) return;
+    app.ended = !app.user;
+    throw x;
+  });
   clearSession();
 }

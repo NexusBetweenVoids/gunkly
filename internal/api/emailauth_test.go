@@ -248,10 +248,10 @@ func TestEmailChange(t *testing.T) {
 		t.Fatalf("after verification: %v", v)
 	}
 
-	// A taken address looks the same from outside and sends nothing.
+	// A taken address looks the same from outside: only the notice to the current address goes out.
 	st, v = c.do("PATCH", "/api/v1/account/email", map[string]string{"email": "bob@example.com"})
 	expect(t, st, v, 202, "")
-	if ms := e.mails(); len(ms) != 0 {
+	if ms := e.mails(); len(ms) != 1 || ms[0].To != "new@example.com" {
 		t.Fatalf("mail for a taken address: %+v", ms)
 	}
 }
@@ -259,6 +259,7 @@ func TestEmailChange(t *testing.T) {
 func TestPasswordResetFlow(t *testing.T) {
 	e := newMailEnv(t)
 	e.user("ann", false)
+	e.verified("ann")
 	ann := e.signedIn("ann")
 
 	// Same answer for a real login, an email, an unknown login and an account without email.
@@ -313,6 +314,7 @@ func TestPasswordResetFlow(t *testing.T) {
 func TestPasswordResetExpiresAfterAnHourAndKeepsSecondFactor(t *testing.T) {
 	e := newMailEnv(t)
 	e.user("ann", false)
+	e.verified("ann")
 	e.client().do("POST", "/api/v1/password-reset/request", map[string]string{"login": "ann"})
 	late := tokenIn(t, e.oneMail("ann@example.com"))
 	e.clock.Add(time.Hour + time.Second)
@@ -320,7 +322,6 @@ func TestPasswordResetExpiresAfterAnHourAndKeepsSecondFactor(t *testing.T) {
 	expect(t, st, v, 400, "invalid_token")
 
 	// A user with 2FA still needs it after a reset.
-	e.verified("ann")
 	e.enableEmailOTP("ann")
 	e.client().do("POST", "/api/v1/password-reset/request", map[string]string{"login": "ann"})
 	tok := tokenIn(t, e.oneMail("ann@example.com"))
@@ -336,6 +337,7 @@ func TestPasswordResetCaps(t *testing.T) {
 	e := newMailEnv(t)
 	for _, n := range []string{"u1", "u2", "u3", "u4", "u5", "u6", "u7"} {
 		e.user(n, false)
+		e.verified(n)
 	}
 	// Five emails per IP and hour for unauthenticated flows (PRD); every
 	// request still gets the same 202, but the sixth sends nothing.
@@ -361,6 +363,7 @@ func TestPasswordResetCaps(t *testing.T) {
 func TestPasswordResetKeepsEarlierLinks(t *testing.T) {
 	e := newMailEnv(t)
 	e.user("ann", false)
+	e.verified("ann")
 	var toks []string
 	for range 4 {
 		e.client().do("POST", "/api/v1/password-reset/request", map[string]string{"login": "ann"})

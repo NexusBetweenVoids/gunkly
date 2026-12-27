@@ -71,9 +71,14 @@ async function send(method: Method, path: string, body?: unknown): Promise<Respo
 }
 
 /** Builds the error for a non-2xx response. Body: {"error": {"code", "reason"?, "path"?}}. */
+// What to do when the server says this browser has no session (any more); see lib/session.
+let signedOut = (): void => {};
+export const onSignedOut = (f: () => void): void => void (signedOut = f);
+
 function failed(res: Response, data: unknown): ApiError {
   const e = (data as { error?: { code?: unknown; reason?: unknown; path?: unknown } } | null)?.error;
   const str = (v: unknown) => (typeof v === 'string' ? v : '');
+  if (res.status === 401 && e?.code === 'unauthenticated') signedOut();
   return new ApiError(res.status, str(e?.code) || `http_${res.status}`, Number(res.headers.get('Retry-After')) || 0, str(e?.reason), str(e?.path), data);
 }
 

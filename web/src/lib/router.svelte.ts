@@ -16,6 +16,19 @@ export function guardLeave(ask: typeof leave): void {
   leave = ask;
 }
 
+/** Whether a form on the page has input that is not saved. */
+export const guarded = (): boolean => !!leave;
+
+/** Do something other than navigating that would take the form away (switching household): asks first too. */
+export function leaveFor(go: () => void): void {
+  if (!leave) go();
+  else
+    leave(() => {
+      leave = null;
+      go();
+    });
+}
+
 let prev = ''; // the path one step back in the history, '' when not known
 
 /** `to` is a prefix-free app path with optional query. */

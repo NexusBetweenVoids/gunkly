@@ -383,7 +383,7 @@ func (s *Store) DeleteAccount(ctx context.Context, userID string, o AccountDelet
 		for _, h := range hs {
 			if t.d == db.Postgres {
 				var id string
-				if err := t.queryRow(ctx, "SELECT id FROM households WHERE id = ? FOR UPDATE", h.ID).Scan(&id); err != nil {
+				if err := t.queryRow(ctx, "SELECT id FROM households WHERE id = ? FOR NO KEY UPDATE", h.ID).Scan(&id); err != nil {
 					return notFound(err)
 				}
 			}

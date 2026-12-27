@@ -30,7 +30,8 @@ func (s *Server) requireEmail() error {
 
 // sendVerification emails a verification link for u: for the current address,
 // or newEmail for an email change. It returns the wait if an email cap is full
-// (then nothing is issued or sent). unauth: the request had no session.
+// (then nothing is issued or sent). A new address that another account has gets
+// no email, and the caller must not tell: all else is the same. unauth: the request had no session.
 func (s *Server) sendVerification(ctx context.Context, c *call, u store.User, newEmail string, unauth bool) (time.Duration, error) {
 	ip, acct := "", limits.EmailsAccountHour
 	if unauth {
@@ -39,9 +40,19 @@ func (s *Server) sendVerification(ctx context.Context, c *call, u store.User, ne
 	if wait := s.mailQuota(ctx, u.ID, ip, acct); wait > 0 {
 		return wait, nil
 	}
+	taken := false
+	if newEmail != "" {
+		var err error
+		if taken, err = s.st.EmailTaken(ctx, newEmail, u.ID); err != nil {
+			return 0, err
+		}
+	}
 	token := ids.Token()
 	if err := s.st.IssueVerifyToken(ctx, u.ID, ids.Hash(token), newEmail, s.now().Add(verifyTTL)); err != nil {
 		return 0, err
+	}
+	if taken {
+		return 0, nil // nobody ever sees this token
 	}
 	s.dispatchMail(ctx, mailRequest{user: u, to: newEmail, kind: "verify", params: map[string]string{
 		"link": s.link("/verify-email", token), "hours": strconv.Itoa(int(verifyTTL.Hours()))}, ttl: verifyTTL})
@@ -98,8 +109,8 @@ func (s *Server) canSignInByVerify(w http.ResponseWriter, r *http.Request, u sto
 	if s.localLoginClosed(r.Context()) != nil || newEmail != "" || u.EmailVerified || u.HasSecondFactor() || s.now().Sub(u.CreatedAt) > verifySignInWindow {
 		return false
 	}
-	_, _, signedIn := s.authenticate(w, r)
-	return !signedIn
+	_, _, signedIn, err := s.authenticate(w, r)
+	return err == nil && !signedIn
 }
 
 // previewVerifyEmail tells the confirmation page, without using the token,
@@ -221,17 +232,10 @@ func (s *Server) changeEmail(w http.ResponseWriter, r *http.Request, c *call) er
 		return err
 	}
 	email := strings.TrimSpace(in.Email)
-	if !emailRE.MatchString(email) || strings.EqualFold(email, c.user.Email) {
+	if !mail.PlainAddress(email) || strings.EqualFold(email, c.user.Email) {
 		return errInvalid
 	}
 	ctx := r.Context()
-	taken, err := s.st.EmailTaken(ctx, email, c.user.ID)
-	if err != nil {
-		return err
-	}
-	if taken {
-		return accepted(w)
-	}
 	wait, err := s.sendVerification(ctx, c, c.user, email, false)
 	if err != nil {
 		return err
@@ -299,6 +303,9 @@ func (s *Server) sendReset(ctx context.Context, login, ip string, throttled bool
 	if u.Email == "" || throttled {
 		return nil
 	}
+	if !s.hosted && !u.EmailVerified {
+		return nil // nobody showed that this mailbox is theirs (hosted accounts cannot do anything before that)
+	}
 	if wait := s.mailQuota(ctx, u.ID, ip, ""); wait > 0 {
 		return nil
 	}
@@ -352,20 +359,40 @@ func (s *Server) confirmPasswordReset(w http.ResponseWriter, r *http.Request, c 
 	if err != nil {
 		return err
 	}
+	// So do a linked single sign-on user, which signs in on its own too, and calendar feeds.
+	left := resetLeftovers{Passkeys: len(pks)}
+	if p := s.cur().sso; p != nil {
+		if _, err := s.st.SSOIdentityForUser(ctx, id, p.Issuer()); err == nil {
+			left.SSO = true
+		} else if !errors.Is(err, store.ErrNotFound) {
+			return err
+		}
+	}
+	if left.Feeds, err = s.st.CountFeeds(ctx, id); err != nil {
+		return err
+	}
 	if u, err := s.st.UserByID(ctx, id); err == nil {
-		s.passwordResetDoneMail(ctx, u, pks)
+		s.passwordResetDoneMail(ctx, u, pks, left)
 	} else {
 		s.log.Error("password reset email", "err", err)
 	}
-	if len(pks) == 0 {
+	if left.Passkeys == 0 { // also with something else left: the email names it
 		return noContent(w) // the answer before 0.16, kept for API clients
 	}
-	return ok(w, map[string]int{"passkeys": len(pks)})
+	return ok(w, left)
+}
+
+// resetLeftovers is what still gives access to an account after a password reset.
+type resetLeftovers struct {
+	Passkeys int  `json:"passkeys"`
+	SSO      bool `json:"sso,omitempty"`
+	Feeds    int  `json:"feeds,omitempty"`
 }
 
 // passwordResetDoneMail tells the owner their password was reset and lists
-// (by date) the passkeys that still sign in to the account without a password.
-func (s *Server) passwordResetDoneMail(ctx context.Context, u store.User, pks []store.Passkey) {
+// (by date) the passkeys that still sign in to the account without a password, and
+// whatever else a reset leaves in place.
+func (s *Server) passwordResetDoneMail(ctx context.Context, u store.User, pks []store.Passkey, left resetLeftovers) {
 	if u.Email == "" {
 		return
 	}
@@ -383,6 +410,12 @@ func (s *Server) passwordResetDoneMail(ctx context.Context, u store.User, pks []
 		}
 		passkeys = i18n.T(u.Locale, "mail.passwordreset.passkeys", map[string]string{
 			"list": strings.Join(lines, "\n"), "link": s.baseURL + "/settings/security"})
+	}
+	if left.SSO {
+		passkeys += i18n.T(u.Locale, "mail.passwordreset.sso", map[string]string{"link": s.baseURL + "/settings/security"})
+	}
+	if left.Feeds > 0 {
+		passkeys += i18n.T(u.Locale, "mail.passwordreset.feeds", nil)
 	}
 	s.dispatchMail(ctx, mailRequest{user: u, kind: "passwordreset", params: map[string]string{
 		"time": s.now().UTC().Format("2006-01-02 15:04") + " UTC", "passkeys": passkeys,

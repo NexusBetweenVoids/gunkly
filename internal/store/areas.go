@@ -18,7 +18,7 @@ type Area struct {
 
 func cleanName(s string) (name, lower string, ok bool) {
 	name = strings.TrimSpace(s)
-	return name, strings.ToLower(name), name != "" && len(name) <= 200
+	return name, strings.ToLower(name), name != "" && len(name) <= 200 && !strings.ContainsRune(name, 0)
 }
 
 // CreateArea adds an area. Member or owner. ErrConflict if the name exists

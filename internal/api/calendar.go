@@ -2,7 +2,6 @@ package api
 
 import (
 	"net/http"
-	"slices"
 	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/schedule"
@@ -23,23 +22,12 @@ type calendarEntry struct {
 // occurrences of calendar-anchored (from-scheduled) chores, only the next due
 // date for one-off and from-completion chores.
 func occurrencesIn(c store.Chore, from, to schedule.Date) []string {
-	cur, err := schedule.ParseDate(c.DueDate)
-	if err != nil || c.NextDue.IsZero() {
+	if c.NextDue.IsZero() {
 		return nil
 	}
-	var ds []schedule.Date
-	if c.Kind == store.KindRecurring && c.Anchor == store.AnchorFromScheduled {
-		if rule, err := store.RuleOf(c); err == nil && rule != nil {
-			ds = schedule.Occurrences(rule, cur, from, to)
-		}
-	}
-	if !cur.Before(from) && !cur.After(to) && !slices.Contains(ds, cur) {
-		ds = append(ds, cur)
-	}
-	slices.SortFunc(ds, schedule.Date.Compare)
-	out := make([]string, len(ds))
-	for i, d := range ds {
-		out[i] = d.String()
+	var out []string
+	for _, d := range store.UpcomingDates(c, from, to) {
+		out = append(out, d.String())
 	}
 	return out
 }

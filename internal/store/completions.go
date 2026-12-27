@@ -71,12 +71,12 @@ func (s *Store) CompleteChore(ctx context.Context, a Actor, householdID, choreID
 func (t *tx) complete(ctx context.Context, householdID, choreID, userID string, in CompletionInput, now int64) (Completion, error) {
 	c := Completion{ID: ids.New(), ChoreID: choreID, UserID: userID, CompletedAt: in.CompletedAt.UTC().Truncate(time.Millisecond),
 		Source: in.Source, TokenID: in.TokenID, Note: in.Note}
-	var kind, dueDate, advance, turn string
+	var kind, dueDate, series, advance, turn string
 	var next, archived sql.NullInt64
 	var rotation bool
-	err := t.queryRow(ctx, `SELECT kind, due_date, next_due, archived_at, rotation, rotation_advance, COALESCE(turn_user_id, '')
+	err := t.queryRow(ctx, `SELECT kind, due_date, COALESCE(series_due, ''), next_due, archived_at, rotation, rotation_advance, COALESCE(turn_user_id, '')
 		FROM chores WHERE id = ? AND household_id = ?`,
-		choreID, householdID).Scan(&kind, &dueDate, &next, &archived, &rotation, &advance, &turn)
+		choreID, householdID).Scan(&kind, &dueDate, &series, &next, &archived, &rotation, &advance, &turn)
 	if err != nil {
 		return Completion{}, notFound(err)
 	}
@@ -84,19 +84,20 @@ func (t *tx) complete(ctx context.Context, householdID, choreID, userID string, 
 		return Completion{}, ErrConflict
 	}
 	if _, err := t.exec(ctx, `INSERT INTO completions (id, chore_id, user_id, completed_at, source, token_id, note,
-		prev_next_due, prev_due_date, prev_turn_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, choreID, nullStr(userID), c.CompletedAt.UnixMilli(), in.Source, nullStr(in.TokenID), in.Note, next, dueDate,
+		prev_next_due, prev_due_date, prev_series_due, prev_turn_user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, choreID, nullStr(userID), c.CompletedAt.UnixMilli(), in.Source, nullStr(in.TokenID), in.Note, next, dueDate, nullStr(series),
 		nullStr(turn), now); err != nil {
 		return Completion{}, err
 	}
 	if kind == KindOneOff {
-		err = t.execOne(ctx, "UPDATE chores SET archived_at = ?, updated_at = ? WHERE id = ? AND household_id = ?",
+		err = t.execOne(ctx, "UPDATE chores SET occurrence = occurrence + 1, archived_at = ?, updated_at = ? WHERE id = ? AND household_id = ?",
 			now, now, choreID, householdID)
 	} else {
 		if _, perr := time.Parse(time.DateOnly, in.DueDate); perr != nil {
 			return Completion{}, ErrInvalid
 		}
-		err = t.execOne(ctx, "UPDATE chores SET next_due = ?, due_date = ?, updated_at = ? WHERE id = ? AND household_id = ?",
+		err = t.execOne(ctx, `UPDATE chores SET occurrence = occurrence + 1, next_due = ?, due_date = ?, series_due = NULL, skipped_from = NULL, skipped_series_due = NULL, updated_at = ?
+			WHERE id = ? AND household_id = ?`,
 			ms(in.NextDue), in.DueDate, now, choreID, householdID)
 	}
 	if err != nil {
@@ -200,10 +201,17 @@ func (s *Store) ListCompletions(ctx context.Context, a Actor, householdID, chore
 func (t *tx) revertCompletion(ctx context.Context, householdID, completionID, actorID string, now int64) error {
 	var choreID, prevDueDate, kind string
 	var prevNext, reverted sql.NullInt64
-	var prevTurn sql.NullString
-	err := t.queryRow(ctx, `SELECT c.chore_id, c.prev_next_due, c.prev_due_date, c.reverted_at, ch.kind, c.prev_turn_user_id
+	var prevSeries, prevTurn sql.NullString
+	// Lock first: a completion at the same moment must not be overwritten with the dates read before it.
+	if err := t.queryRow(ctx, "SELECT chore_id FROM completions WHERE id = ?", completionID).Scan(&choreID); err != nil {
+		return notFound(err)
+	}
+	if err := t.lockChore(ctx, householdID, choreID); err != nil {
+		return err
+	}
+	err := t.queryRow(ctx, `SELECT c.prev_next_due, c.prev_due_date, c.prev_series_due, c.reverted_at, ch.kind, c.prev_turn_user_id
 		FROM completions c JOIN chores ch ON ch.id = c.chore_id
-		WHERE c.id = ? AND ch.household_id = ?`, completionID, householdID).Scan(&choreID, &prevNext, &prevDueDate, &reverted, &kind, &prevTurn)
+		WHERE c.id = ? AND ch.household_id = ?`, completionID, householdID).Scan(&prevNext, &prevDueDate, &prevSeries, &reverted, &kind, &prevTurn)
 	if err != nil {
 		return notFound(err)
 	}
@@ -230,7 +238,7 @@ func (t *tx) revertCompletion(ctx context.Context, householdID, completionID, ac
 	if latest == completionID {
 		var err error
 		if kind == KindOneOff {
-			err = t.execOne(ctx, "UPDATE chores SET archived_at = NULL, updated_at = ? WHERE id = ? AND household_id = ?",
+			err = t.execOne(ctx, "UPDATE chores SET occurrence = occurrence + 1, archived_at = NULL, updated_at = ? WHERE id = ? AND household_id = ?",
 				now, choreID, householdID)
 		} else {
 			// The household's time zone may have changed since: midnight of the
@@ -242,8 +250,9 @@ func (t *tx) revertCompletion(ctx context.Context, householdID, completionID, ac
 				}
 				prevNext.Int64 = OccurrenceInstant(d, loc).UnixMilli()
 			}
-			err = t.execOne(ctx, "UPDATE chores SET next_due = ?, due_date = ?, updated_at = ? WHERE id = ? AND household_id = ?",
-				prevNext, prevDueDate, now, choreID, householdID)
+			err = t.execOne(ctx, `UPDATE chores SET occurrence = occurrence + 1, next_due = ?, due_date = ?, series_due = ?, skipped_from = NULL, skipped_series_due = NULL, updated_at = ?
+				WHERE id = ? AND household_id = ?`,
+				prevNext, prevDueDate, prevSeries, now, choreID, householdID)
 		}
 		if err != nil {
 			return err

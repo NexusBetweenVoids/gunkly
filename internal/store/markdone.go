@@ -61,6 +61,37 @@ func OccurrenceInstant(d schedule.Date, loc *time.Location) time.Time {
 	return schedule.LocalTime(d, 0, loc).UTC()
 }
 
+// dates returns the chore's current due date and the date its schedule is
+// counted from: the same one, unless a snooze moved a chore with a
+// fixed schedule off it.
+func (c Chore) dates() (due, series schedule.Date, err error) {
+	if due, err = schedule.ParseDate(c.DueDate); err != nil || c.SeriesDue == "" || c.Anchor != AnchorFromScheduled {
+		return due, due, err
+	}
+	series, err = schedule.ParseDate(c.SeriesDue)
+	return due, series, err
+}
+
+// UpcomingDates lists when the chore falls due within [from, to], ascending: its
+// current due date and, for a fixed schedule, every later occurrence.
+func UpcomingDates(c Chore, from, to schedule.Date) []schedule.Date {
+	due, series, err := c.dates()
+	if err != nil {
+		return nil
+	}
+	var out []schedule.Date
+	if !due.Before(from) && !due.After(to) {
+		out = append(out, due)
+	}
+	if c.Anchor != AnchorFromScheduled {
+		return out
+	}
+	if rule, err := RuleOf(c); err == nil && rule != nil {
+		out = append(out, schedule.Occurrences(rule, series, schedule.Latest(from, schedule.Latest(due, series).AddDays(1)), to)...)
+	}
+	return out
+}
+
 // NextOccurrence computes a recurring chore's occurrence after a completion
 // at completedAt: its local due date and NextDue instant. ok is false when
 // the series has no further occurrence.
@@ -69,7 +100,7 @@ func NextOccurrence(c Chore, loc *time.Location, completedAt time.Time) (due sch
 	if err != nil || rule == nil {
 		return schedule.Date{}, time.Time{}, false, err
 	}
-	cur, err := schedule.ParseDate(c.DueDate)
+	cur, series, err := c.dates()
 	if err != nil {
 		return schedule.Date{}, time.Time{}, false, ErrInvalid
 	}
@@ -77,7 +108,11 @@ func NextOccurrence(c Chore, loc *time.Location, completedAt time.Time) (due sch
 	if c.Anchor == AnchorFromCompletion {
 		anchor = schedule.FromCompletion
 	}
-	due, ok = schedule.NextDue(rule, anchor, cur, schedule.DateOf(completedAt, loc))
+	on := schedule.DateOf(completedAt, loc)
+	if anchor == schedule.FromScheduled {
+		on = schedule.Latest(cur, on)
+	}
+	due, ok = schedule.NextDue(rule, anchor, series, on)
 	if !ok {
 		return schedule.Date{}, time.Time{}, false, nil
 	}

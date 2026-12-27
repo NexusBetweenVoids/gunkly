@@ -38,11 +38,7 @@ func Events(f store.FeedData, today schedule.Date) []Event {
 		if err != nil {
 			continue
 		}
-		dates := []schedule.Date{due}
-		if rule, err := store.RuleOf(c.Chore); err == nil && rule != nil && c.Anchor == store.AnchorFromScheduled {
-			dates = append(dates, schedule.Occurrences(rule, due, due.AddDays(1), today.AddDays(horizonDays))...)
-		}
-		for _, d := range dates {
+		for _, d := range store.UpcomingDates(c.Chore, due, schedule.Latest(due, today.AddDays(horizonDays))) {
 			out = append(out, Event{UID: c.ID + "-" + compact(d) + "@gunkly", Date: d, Summary: c.Name, Category: c.AreaName})
 		}
 	}

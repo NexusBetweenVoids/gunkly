@@ -84,7 +84,8 @@ func clampDay(mi, day int) Date {
 	return Date{y, m, min(day, daysIn(y, m))}
 }
 
-func maxDate(a, b Date) Date {
+// Latest returns the later of two dates.
+func Latest(a, b Date) Date {
 	if a.After(b) {
 		return a
 	}
@@ -235,13 +236,13 @@ const (
 func NextDue(r Rule, a Anchor, scheduledDue, completedOn Date) (Date, bool) {
 	switch a {
 	case FromScheduled:
-		return r.Next(scheduledDue, maxDate(scheduledDue, completedOn))
+		return r.Next(scheduledDue, Latest(scheduledDue, completedOn))
 	case FromCompletion:
 		if iv, ok := r.(Interval); ok {
 			iv.AnchorDay = 0
 			return iv.Next(completedOn, completedOn)
 		}
-		return r.Next(completedOn, maxDate(scheduledDue, completedOn))
+		return r.Next(completedOn, Latest(scheduledDue, completedOn))
 	}
 	return Date{}, false
 }

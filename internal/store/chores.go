@@ -48,8 +48,12 @@ type Chore struct {
 	IntervalUnit       string // day | week | month
 	RRule              string
 	Anchor             string
-	FirstDue           string    // local date YYYY-MM-DD
-	DueDate            string    // local date of the current occurrence
+	FirstDue           string // local date YYYY-MM-DD
+	DueDate            string // local date of the current occurrence
+	Occurrence         int64  // counts up each time the chore is done, moved or rescheduled
+	SeriesDue          string // the date the fixed schedule gave, while snoozed to DueDate; "" = DueDate
+	skippedFrom        string // DueDate and SeriesDue before a skip that can still be undone; "" = none
+	skippedSeriesDue   string
 	NextDue            time.Time // UTC instant of the current occurrence; zero = none
 	PausedUntil        time.Time
 	PausedIndefinitely bool
@@ -107,6 +111,9 @@ type ChoreInput struct {
 }
 
 func (in *ChoreInput) validate() bool {
+	if strings.ContainsRune(in.Name+in.Notes, 0) { // Postgres cannot store it
+		return false
+	}
 	if in.RotationAdvance == "" {
 		in.RotationAdvance = AdvanceAny
 	}
@@ -278,7 +285,8 @@ func (t *tx) setTurn(ctx context.Context, choreID string, in ChoreInput, keep st
 }
 
 const choreCols = `id, household_id, COALESCE(area_id, ''), name, notes, link, kind, schedule_type,
-	COALESCE(interval_n, 0), COALESCE(interval_unit, ''), rrule, anchor, first_due, due_date, next_due, paused_until,
+	COALESCE(interval_n, 0), COALESCE(interval_unit, ''), rrule, anchor, first_due, due_date, occurrence, COALESCE(series_due, ''),
+	COALESCE(skipped_from, ''), COALESCE(skipped_series_due, ''), next_due, paused_until,
 	paused_indefinitely, archived_at, reminder_preset, rotation, rotation_advance, COALESCE(turn_user_id, ''),
 	COALESCE((SELECT COALESCE(NULLIF(u.display_name, ''), u.username) FROM users u WHERE u.id = chores.turn_user_id), ''),
 	CASE WHEN reminder_preset = '' THEN COALESCE((SELECT h.default_reminder_preset FROM households h WHERE h.id = chores.household_id), '') ELSE reminder_preset END,
@@ -289,7 +297,7 @@ func scanChore(row interface{ Scan(...any) error }) (Chore, error) {
 	var next, paused, archived sql.NullInt64
 	var created, updated int64
 	err := row.Scan(&c.ID, &c.HouseholdID, &c.AreaID, &c.Name, &c.Notes, &c.Link, &c.Kind, &c.ScheduleType,
-		&c.IntervalN, &c.IntervalUnit, &c.RRule, &c.Anchor, &c.FirstDue, &c.DueDate, &next, &paused,
+		&c.IntervalN, &c.IntervalUnit, &c.RRule, &c.Anchor, &c.FirstDue, &c.DueDate, &c.Occurrence, &c.SeriesDue, &c.skippedFrom, &c.skippedSeriesDue, &next, &paused,
 		&c.PausedIndefinitely, &archived, &c.ReminderPreset, &c.Rotation, &c.RotationAdvance, &c.TurnUserID, &c.TurnName, &c.EffectivePreset, &c.OnDueMinute, &created, &updated)
 	if err != nil {
 		return Chore{}, notFound(err)
@@ -387,11 +395,17 @@ var ErrStale = fmt.Errorf("%w: chore changed since it was read", ErrConflict)
 // sameState reports whether two readings of a chore agree on everything an edit
 // carries over from the chore it started from (see ChoreInput.BasedOn).
 func (c Chore) sameState(o Chore) bool {
-	return c.DueDate == o.DueDate && c.NextDue.Equal(o.NextDue) &&
+	return c.Occurrence == o.Occurrence && c.DueDate == o.DueDate && c.NextDue.Equal(o.NextDue) &&
 		c.PausedUntil.Equal(o.PausedUntil) && c.PausedIndefinitely == o.PausedIndefinitely &&
 		c.Kind == o.Kind && c.ScheduleType == o.ScheduleType && c.IntervalN == o.IntervalN && c.IntervalUnit == o.IntervalUnit &&
 		c.RRule == o.RRule && c.Anchor == o.Anchor && c.FirstDue == o.FirstDue &&
 		c.AreaID == o.AreaID && c.ReminderPreset == o.ReminderPreset && c.Rotation == o.Rotation && c.RotationAdvance == o.RotationAdvance
+}
+
+// sameSchedule reports whether in keeps the chore's schedule (its due date aside).
+func (c Chore) sameSchedule(in ChoreInput) bool {
+	return c.Kind == in.Kind && c.ScheduleType == in.ScheduleType && c.IntervalN == in.IntervalN && c.IntervalUnit == in.IntervalUnit &&
+		c.RRule == in.RRule && c.Anchor == in.Anchor && c.FirstDue == in.FirstDue
 }
 
 // UpdateChore replaces the editable fields. Member or owner. Schedule- or
@@ -403,7 +417,8 @@ func (s *Store) UpdateChore(ctx context.Context, a Actor, householdID, choreID s
 		return Chore{}, ErrInvalid
 	}
 	var c Chore
-	err := s.write(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
+	// manage: an assignee cannot be removed from the household at the same moment.
+	err := s.manage(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
 		if err := t.lockChore(ctx, householdID, choreID); err != nil {
 			return err
 		}
@@ -425,6 +440,16 @@ func (s *Store) UpdateChore(ctx context.Context, a Actor, householdID, choreID s
 			nullStr(in.IntervalUnit), in.RRule, in.Anchor, in.FirstDue, in.DueDate, ms(in.NextDue), ms(in.PausedUntil),
 			in.PausedIndefinitely, in.ReminderPreset, in.Rotation, in.RotationAdvance, s.nowMS(), choreID, householdID); err != nil {
 			return err
+		}
+		if !old.sameSchedule(in) { // what an undo puts back no longer belongs to the old schedule
+			if _, err := t.exec(ctx, "UPDATE completions SET prev_series_due = NULL WHERE chore_id = ?", choreID); err != nil {
+				return err
+			}
+		}
+		if !old.sameSchedule(in) || old.DueDate != in.DueDate { // a new schedule starts from its own due date
+			if _, err := t.exec(ctx, "UPDATE chores SET occurrence = occurrence + 1, series_due = NULL, skipped_from = NULL, skipped_series_due = NULL WHERE id = ?", choreID); err != nil {
+				return err
+			}
 		}
 		if err := t.setAssignees(ctx, choreID, in.Assignees); err != nil {
 			return err

@@ -166,7 +166,7 @@ func TestDeliveriesEnqueueClaimAndLog(t *testing.T) {
 	q.Kind = schedule.Overdue
 	must(s.EnqueueDeliveries(ctx, []store.NewDelivery{q}, store.Quota{}, now))
 
-	got := must(s.ClaimDeliveries(ctx, now, time.Minute, 10))
+	got := must(s.ClaimDeliveries(ctx, false, now, time.Minute, 10))
 	if len(got) != 2 {
 		t.Fatalf("claimed %d", len(got))
 	}
@@ -179,16 +179,16 @@ func TestDeliveriesEnqueueClaimAndLog(t *testing.T) {
 		t.Fatalf("coalesced kind not upgraded: %+v", got)
 	}
 	// Leased: not claimable again until the lease ends.
-	if n := len(must(s.ClaimDeliveries(ctx, now, time.Minute, 10))); n != 0 {
+	if n := len(must(s.ClaimDeliveries(ctx, false, now, time.Minute, 10))); n != 0 {
 		t.Fatalf("re-claimed %d", n)
 	}
 	retry := now.Add(5 * time.Minute)
 	noErr(t, s.MarkDeliveryFailed(ctx, got[0].ID, "boom", retry))
 	noErr(t, s.MarkDeliverySent(ctx, got[1].ID, now))
-	if n := len(must(s.ClaimDeliveries(ctx, retry.Add(-time.Second), time.Minute, 10))); n != 0 {
+	if n := len(must(s.ClaimDeliveries(ctx, false, retry.Add(-time.Second), time.Minute, 10))); n != 0 {
 		t.Fatal("claimed before backoff elapsed")
 	}
-	again := must(s.ClaimDeliveries(ctx, retry, time.Minute, 10))
+	again := must(s.ClaimDeliveries(ctx, false, retry, time.Minute, 10))
 	if len(again) != 1 || again[0].Attempts != 1 {
 		t.Fatalf("retry claim = %+v", again)
 	}

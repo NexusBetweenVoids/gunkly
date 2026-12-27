@@ -95,10 +95,16 @@
     }
   }
 
+  let onceDue = ''; // the date "Once" set
   // A calendar rule usually means fixed dates; an interval usually counts from completion.
   function setRepeat(v: typeof repeat): void {
     if (v !== 'rule') rawRule = '';
     if (v === repeat) return;
+    // Made a one-off, what is left is the occurrence due now, not the first one ever.
+    if (stored?.c.kind === 'recurring' && stored.c.dueDate) {
+      if (v === 'none' && sameFirst) firstDue = onceDue = stored.c.dueDate;
+      else if (repeat === 'none' && firstDue === onceDue) firstDue = stored.c.schedule.firstDue;
+    }
     repeat = v;
     anchor = v === 'rule' ? 'from_scheduled' : 'from_completion';
   }
@@ -123,8 +129,10 @@
   });
 
   // After changing "On", move the first due date to the first matching day from it (or from today).
+  let aligned = ''; // the date it moved to, unless another was typed since
   function alignFirstDue(): void {
-    if (pinned) firstDue = firstMatch(pinned, firstDue && firstDue > today ? firstDue : today);
+    if (stored && sameRepeat && firstDue === aligned) firstDue = stored.c.schedule.firstDue; // back to the repeat it had
+    else if (pinned) firstDue = aligned = firstMatch(pinned, firstDue && firstDue > today ? firstDue : today);
   }
   // INTERVAL counts from the first match, so "every 2 years" starts at the next October, not two years on.
   const firstMatch = (r: Rule, from: string): string => nextDate({ ...r, interval: 1 }, from, addDays(from, -1)) || from;
@@ -283,9 +291,12 @@
       due = r ? nextDate(r, first, before) : nextInterval(months().every, months().unit, first, before);
     }
     if (!due || raw) return { due, then: '' };
-    if (r) return { due, then: nextDate(r, due, due) };
+    // Snoozed: later dates are counted from the date the schedule gave.
+    const from = (due === cur && sameRepeat && anchor === 'from_scheduled' && stored?.c.seriesDue) || due;
+    const after = from > due ? from : due;
+    if (r) return { due, then: nextDate(r, from, after) };
     const day = anchor === 'from_scheduled' ? Number(first.slice(8)) : undefined; // the 31st stays the 31st
-    return { due, then: nextInterval(months().every, months().unit, due, due, day) };
+    return { due, then: nextInterval(months().every, months().unit, from, after, day) };
   });
 
   // Leaving with something filled in or changed asks first; closing the tab is asked by the browser.
@@ -345,7 +356,8 @@
       guardLeave(null);
       returnTo(`/chores/${c.id}`);
     } catch (x) {
-      err = failure(x).message;
+      const f = failure(x);
+      err = f.code === 'unauthenticated' ? t('chore.sessionEnded') : f.message;
     } finally {
       busy = false;
     }
@@ -365,6 +377,7 @@
   function setReminder(v: string): void {
     const from = effective;
     reminder = v;
+    if (!v) [remTime, remStored, remTouched] = [hm(DEFAULT_MINUTE), false, false]; // the household's times, not this chore's own
     if (v !== 'custom') return;
     const chosen = remTouched || remStored;
     customRem = (PRESET_REMINDERS[from] ?? []).map((r) => ({ ...r, minute: chosen ? toMinute(remTime) : r.minute }));
@@ -408,7 +421,7 @@
     '': 'reminder.default', gentle: 'reminder.gentle', nag: 'reminder.nag', none: 'reminder.none', custom: 'reminder.customOption',
   };
   // "Household default" alone says nothing: name the plan it stands for, e.g. "Gentle (on the day), the household's default".
-  const householdPreset = currentHousehold()?.defaultReminderPreset || 'gentle';
+  const householdPreset = currentHousehold()?.defaultReminderPreset || 'none'; // stored as ''
   const reminderName = (v: string): string =>
     v === '' ? t('reminder.defaultIs', { preset: t(REMINDER_LABEL[householdPreset] ?? 'reminder.gentle') }) : t(REMINDER_LABEL[v] ?? 'reminder.default');
   const areaText = $derived(areaId === '__new' ? newArea.trim() || t('chore.newArea') : areas.find((a) => a.id === areaId)?.name ?? t('chore.noArea'));

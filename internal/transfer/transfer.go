@@ -118,6 +118,7 @@ type Chore struct {
 	Kind               string     `json:"kind"` // recurring | oneoff
 	Schedule           Schedule   `json:"schedule"`
 	DueDate            string     `json:"dueDate"`
+	SeriesDue          string     `json:"seriesDue,omitempty"` // the date a fixed schedule gave, while snoozed to dueDate
 	NextDue            *time.Time `json:"nextDue"`
 	PausedUntil        *time.Time `json:"pausedUntil"`
 	PausedIndefinitely bool       `json:"pausedIndefinitely"`

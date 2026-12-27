@@ -51,7 +51,7 @@ test('AI chore suggestions: the admin sets up an endpoint, a member reviews and 
     await expect(box.getByText('Vacuum the living room')).toBeVisible();
     await expect(box.getByText('Descale the kettle')).toBeVisible();
     // Add one as it is.
-    await box.getByRole('listitem').filter({ hasText: 'Descale the kettle' }).getByRole('button', { name: 'Add' }).click();
+    await box.getByRole('listitem').filter({ hasText: 'Descale the kettle' }).getByRole('button', { name: 'Add' }).dblclick(); // adds it once
     await expect(box.getByRole('listitem').filter({ hasText: 'Descale the kettle' }).getByText('Added')).toBeVisible();
     // Open the other in the form, change it, save.
     await box.getByRole('listitem').filter({ hasText: 'Vacuum the living room' }).getByRole('button', { name: 'Edit' }).click();

@@ -66,6 +66,9 @@ func (t *tx) advanceTurn(ctx context.Context, choreID, advance, turn, userID str
 func (s *Store) SetChoreTurn(ctx context.Context, a Actor, householdID, choreID, userID string) (Chore, error) {
 	var out Chore
 	err := s.write(ctx, a, householdID, RoleMember, func(t *tx, _ Role) error {
+		if err := t.lockChore(ctx, householdID, choreID); err != nil { // the assignees stay as read
+			return err
+		}
 		c, err := t.chore(ctx, householdID, choreID)
 		if err != nil {
 			return err

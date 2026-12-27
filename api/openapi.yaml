@@ -465,12 +465,12 @@ paths:
   /password-reset/confirm:
     post:
       tags: [session]
-      summary: Set a new password with a reset token (single use). Signs the account out everywhere and revokes API tokens and OAuth grants; second factors and passkeys stay, and the account's address gets an email that lists the passkeys by date
+      summary: Set a new password with a reset token (single use). Signs the account out everywhere and revokes API tokens and OAuth grants; second factors and passkeys stay, and a linked single sign-on user and calendar feeds stay too, and the account's address gets an email that names them (passkeys by date)
       requestBody: {required: true, content: {application/json: {schema: {type: object, required: [token, password], properties: {token: {type: string}, password: {type: string}}}}}}
       responses:
         "403": {description: "Single sign-on is the only way to sign in (sso_only)", content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
-        "204": {description: Password changed; the account has no passkeys}
-        "200": {description: Password changed; the account still has passkeys, content: {application/json: {schema: {type: object, required: [passkeys], properties: {passkeys: {type: integer, minimum: 1, description: "Passkeys still registered; they sign in without a password, so the screen tells the owner to check them"}}}}}}
+        "204": {description: "Password changed; the account has no passkeys. A linked single sign-on user and calendar feeds, if any, are named in the email"}
+        "200": {description: "Password changed; what is listed still gives access", content: {application/json: {schema: {type: object, required: [passkeys], properties: {passkeys: {type: integer, minimum: 1, description: "Passkeys still registered; they sign in without a password, so the screen tells the owner to check them"}, sso: {type: boolean, description: "Present (true) when a single sign-on user is linked"}, feeds: {type: integer, minimum: 1, description: "Active calendar feeds; absent without any"}}}}}}
         "400": {description: invalid_token or a password error, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "404": {$ref: "#/components/responses/NotFound"}
         "429": {$ref: "#/components/responses/RateLimited"}
@@ -1029,7 +1029,7 @@ paths:
       description: Advances a recurring chore to its next occurrence; a one-off chore is archived. undoPath is the revert endpoint for this completion.
       requestBody:
         required: false
-        content: {application/json: {schema: {type: object, properties: {note: {type: string, maxLength: 2000}}}}}
+        content: {application/json: {schema: {type: object, properties: {note: {type: string, maxLength: 2000}, occurrence: {type: integer, format: int64, description: "The occurrence meant (as read from the chore). When sent and the chore was done, moved or rescheduled since, nothing is recorded: 409 chore_changed"}}}}}
       responses:
         "201":
           description: Completed
@@ -1044,7 +1044,7 @@ paths:
         "400": {$ref: "#/components/responses/Invalid"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: Chore is archived (conflict)}
+        "409": {description: "Chore is archived (conflict), or no longer at the occurrence sent (chore_changed)"}
   /households/{hh}/chores/{chore}/completions:
     parameters: [{$ref: "#/components/parameters/hh"}, {$ref: "#/components/parameters/chore"}]
     get:
@@ -1096,12 +1096,15 @@ paths:
       security: [{cookieAuth: []}, {bearerAuth: [chores:complete]}]
       tags: [chores]
       summary: Skip once - advance to the next occurrence without a completion (member); audited
+      requestBody:
+        required: false
+        content: {application/json: {schema: {type: object, properties: {occurrence: {type: integer, format: int64, description: "The chore's `occurrence` as read: 409 `chore_changed` if it was done, moved or rescheduled since"}}}}}
       responses:
         "200": {description: OK, content: {application/json: {schema: {$ref: "#/components/schemas/Chore"}}}}
         "400": {description: One-off chores do not repeat (invalid), content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: "Archived, or no further occurrence (conflict, no_next_occurrence)"}
+        "409": {description: "Archived, no further occurrence, or not the occurrence named (conflict, no_next_occurrence, chore_changed)"}
   /households/{hh}/chores/{chore}/skip/revert:
     parameters: [{$ref: "#/components/parameters/hh"}, {$ref: "#/components/parameters/chore"}]
     post:
@@ -1114,7 +1117,7 @@ paths:
         "400": {$ref: "#/components/responses/Invalid"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
-        "409": {description: "Archived, or skipping from that date does not lead to the current one (conflict)"}
+        "409": {description: "Archived, or not skipped from that date, or completed, snoozed or rescheduled since (conflict)"}
   /households/{hh}/chores/{chore}/pause:
     parameters: [{$ref: "#/components/parameters/hh"}, {$ref: "#/components/parameters/chore"}]
     post:
@@ -2402,6 +2405,8 @@ components:
         kind: {type: string, enum: [recurring, oneoff]}
         schedule: {$ref: "#/components/schemas/Schedule"}
         dueDate: {type: string, format: date, description: Local date of the current occurrence}
+        occurrence: {type: integer, format: int64, description: "Counts up each time the chore is done, moved or rescheduled"}
+        seriesDue: {type: string, format: date, description: "Only while a chore with a fixed schedule is snoozed: the date the schedule gave. Later dates are counted from it"}
         nextDue: {type: string, format: date-time, nullable: true}
         status: {type: string, enum: [overdue, today, thisWeek, later, none, paused, archived]}
         pausedUntil: {type: string, format: date-time, nullable: true}

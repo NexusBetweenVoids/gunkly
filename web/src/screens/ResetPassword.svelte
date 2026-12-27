@@ -19,8 +19,9 @@
   let busy = $state(false);
   let invalid = $state(!token);
   let err = $state({ code: '', message: '' });
-  // Passkeys outlive a reset (they sign in without the password): say so.
-  let passkeys = $state(0);
+  // Passkeys, a linked single sign-on user and calendar feeds outlive a reset: say so.
+  type Left = { passkeys: number; sso?: boolean; feeds?: number };
+  let left = $state.raw<Left | null>(null);
   const pwCodes = ['password_too_short', 'password_too_long', 'password_invalid'];
 
   async function submit(e: SubmitEvent): Promise<void> {
@@ -28,11 +29,11 @@
     busy = true;
     err = { code: '', message: '' };
     try {
-      const res = await api<{ passkeys?: number }>('POST', '/password-reset/confirm', { token, password });
+      const res = await api<Left | undefined>('POST', '/password-reset/confirm', { token, password });
       password = '';
       clearSession(); // every session was signed out by the reset
-      passkeys = res?.passkeys ?? 0;
-      if (!passkeys) {
+      left = res ?? null;
+      if (!left) {
         toast(t('reset.done'));
         navigate('/signin', true);
       }
@@ -46,9 +47,13 @@
 </script>
 
 <section class="card narrow auth">
-  <h1 {@attach pageTitle(() => passkeys ? t('reset.doneTitle') : t('reset.title'))}>{passkeys ? t('reset.doneTitle') : t('reset.title')}</h1>
-  {#if passkeys}
-    <p role="status">{t('reset.passkeys', { count: passkeys })}</p>
+  <h1 {@attach pageTitle(() => left ? t('reset.doneTitle') : t('reset.title'))}>{left ? t('reset.doneTitle') : t('reset.title')}</h1>
+  {#if left}
+    <div role="status" class="stack">
+      {#if left.passkeys}<p>{t('reset.passkeys', { count: left.passkeys })}</p>{/if}
+      {#if left.sso}<p>{t('reset.sso')}</p>{/if}
+      {#if left.feeds}<p>{t('reset.feeds')}</p>{/if}
+    </div>
     <Button onclick={() => navigate('/signin', true)}>{t('signIn.title')}</Button>
   {:else if invalid}
     <p role="alert">{t('reset.invalid')}</p>
@@ -68,5 +73,5 @@
       <Button type="submit" {busy}>{t('reset.submit')}</Button>
     </form>
   {/if}
-  {#if !passkeys}<p><a href={href('/signin')}>{t('forgot.back')}</a></p>{/if}
+  {#if !left}<p><a href={href('/signin')}>{t('forgot.back')}</a></p>{/if}
 </section>

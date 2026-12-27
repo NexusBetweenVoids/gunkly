@@ -43,6 +43,7 @@
   "chore.link": "Enlace",
   "chore.linkHint": "Una dirección web (http o https), por ejemplo una página con instrucciones.",
   "chore.linkInvalid": "Introduce una dirección web que empiece por http:// o https://.",
+  "chore.sessionEnded": "Tu sesión ha terminado. Vuelve a iniciar sesión en otra pestaña y guarda aquí después.",
   "chore.template": "Empezar desde una plantilla",
   "chore.namePlaceholder": "Por ejemplo: regar las plantas",
   "chore.templateMore": "Más…",

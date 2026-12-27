@@ -5,7 +5,7 @@
   import { failure } from '../../lib/errors';
   import { formatDate, t } from '../../lib/i18n';
   import { navigate } from '../../lib/router.svelte';
-  import { clearSession, SIGNED_OUT } from '../../lib/session.svelte';
+  import { SIGNED_OUT, signOut } from '../../lib/session.svelte';
   import { toast } from '../../lib/toast.svelte';
 
   type Device = { id: string; browser: string; os: string; createdAt: string; lastSeenAt: string; current: boolean };
@@ -25,12 +25,12 @@
   async function revoke(d: Device): Promise<void> {
     err = '';
     try {
-      await api('DELETE', `/sessions/${d.id}`);
       if (d.current) {
-        clearSession();
+        await signOut(`/sessions/${d.id}`);
         navigate(SIGNED_OUT);
         return;
       }
+      await api('DELETE', `/sessions/${d.id}`);
       toast(t('sessions.revoked'));
     } catch (x) {
       err = failure(x).message;

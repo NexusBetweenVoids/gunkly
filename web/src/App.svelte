@@ -9,7 +9,7 @@
   import { api } from './lib/api';
   import { failure } from './lib/errors';
   import { has, t, type Key } from './lib/i18n';
-  import { navigate, route } from './lib/router.svelte';
+  import { leaveFor, navigate, route } from './lib/router.svelte';
   import { safeNext } from './lib/safenext';
   import { app, bootstrap, currentHousehold, selectHousehold, SIGNED_OUT, signOut } from './lib/session.svelte';
   import { toast } from './lib/toast.svelte';
@@ -37,9 +37,25 @@
       else navigate(`/signin?next=${encodeURIComponent(route.path + location.search)}`, true);
     } else if (!app.user && app.setupNeeded && route.path === '/signin') {
       navigate('/setup', true);
-    } else if (app.user && ['/signin', '/setup', '/signup', '/forgot-password'].includes(route.path)) {
+    } else if (app.user && route.path === '/signin') {
+      // Also after the reload that a sign-in in another language takes.
+      const next = safeNext(new URLSearchParams(location.search).get('next'));
+      if (next.startsWith('/oauth/')) location.assign(href(next)); // server-rendered consent page, not a SPA route
+      else navigate(next.startsWith('/signin') ? '/' : next, true);
+    } else if (app.user && ['/setup', '/signup', '/forgot-password'].includes(route.path)) {
       navigate('/', true);
     }
+  });
+
+  // A link from a reminder names the household (?hh=): it need not be the one looked at last.
+  $effect.pre(() => {
+    if (!app.ready || !app.user || !choreId || !app.households.length) return; // just signed in: they are still to come
+    const u = new URL(location.href);
+    const of = u.searchParams.get('hh');
+    if (!of) return;
+    u.searchParams.delete('hh');
+    history.replaceState(null, '', u.pathname + u.search);
+    if (app.households.some((h) => h.id === of)) selectHousehold(of);
   });
 
   // Single sign-on flows that start from a signed-in page (linking, step-up) come back to it with
@@ -75,7 +91,11 @@
   });
 
   async function out(): Promise<void> {
-    await signOut();
+    try {
+      await signOut();
+    } catch (x) {
+      return toast(failure(x).message); // still signed in: do not pretend otherwise
+    }
     navigate(SIGNED_OUT);
   }
   const here = (p: string) => (route.path === p || (p !== '/' && route.path.startsWith(`${p}/`)) ? 'page' : undefined);
@@ -83,6 +103,15 @@
   // Hosted only: signed in with an address that isn't confirmed yet (self-hosted
   // instances never require it; the Account screen has a quiet note instead).
   const unverified = $derived(!!app.user && app.instance.hostedMode && !!app.user.email && !app.user.emailVerified);
+  function switchHousehold(el: HTMLSelectElement): void {
+    const to = el.value;
+    el.value = app.hhId; // until a form with unsaved input lets go
+    leaveFor(() => {
+      selectHousehold(to);
+      el.value = to;
+      if (choreId || editId) navigate('/'); // that chore is not in the other household
+    });
+  }
   let resending = $state(false);
   async function resend(): Promise<void> {
     resending = true;
@@ -108,7 +137,7 @@
         <div class="switcher"><div class="hh-pick">
           <span class="hh-shown" aria-hidden="true"><span class="hh-label">{currentHousehold()?.name}</span><Icon name="chevronDown" size={16} /></span>
           <label class="visually-hidden" for="hh-switch">{t('nav.household')}</label>
-          <select id="hh-switch" value={app.hhId} onchange={(e) => selectHousehold(e.currentTarget.value)}>
+          <select id="hh-switch" value={app.hhId} onchange={(e) => switchHousehold(e.currentTarget)}>
             {#each app.households as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
           </select>
         </div></div>

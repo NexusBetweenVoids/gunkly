@@ -115,8 +115,17 @@ func (f *fixture) tickAt(w *Worker, local string) {
 		f.t.Fatal(err)
 	}
 	f.set(at)
+	f.pass(w)
+}
+
+// pass is one tick and all the sending that follows it, one after the other.
+func (f *fixture) pass(w *Worker) {
+	f.t.Helper()
 	if err := w.tick(f.ctx); err != nil {
 		f.t.Fatal(err)
+	}
+	for _, send := range append(w.senders(), w.sendMail) {
+		send(f.ctx)
 	}
 }
 
@@ -365,16 +374,12 @@ func TestDSTReminderTime(t *testing.T) {
 	w := f.worker()
 	f.tickAt(w, "2026-03-29 01:59:00")
 	f.set(time.Date(2026, 3, 29, 0, 59, 59, 0, time.UTC)) // 01:59:59 CET
-	if err := w.tick(f.ctx); err != nil {
-		t.Fatal(err)
-	}
+	f.pass(w)
 	if len(f.sender.take()) != 0 {
 		t.Fatal("sent before the shifted time")
 	}
 	f.set(time.Date(2026, 3, 29, 1, 0, 1, 0, time.UTC)) // 03:00:01 CEST
-	if err := w.tick(f.ctx); err != nil {
-		t.Fatal(err)
-	}
+	f.pass(w)
 	if got := f.sender.take(); len(got) != 1 {
 		t.Fatalf("sent %d at 03:00 CEST", len(got))
 	}
@@ -391,9 +396,7 @@ func TestRetryBackoffAndRedaction(t *testing.T) {
 	at := start
 	for attempt := 1; attempt <= maxAttempts; attempt++ {
 		f.set(at)
-		if err := w.tick(f.ctx); err != nil {
-			t.Fatal(err)
-		}
+		f.pass(w)
 		log, err := f.st.ListUserDeliveries(f.ctx, f.owner, 10)
 		if err != nil || len(log) != 1 || log[0].Attempts != attempt {
 			t.Fatalf("attempt %d: log = %+v, %v", attempt, log, err)
@@ -408,10 +411,8 @@ func TestRetryBackoffAndRedaction(t *testing.T) {
 			}
 			// Nothing happens before the backoff elapses.
 			f.set(at.Add(Backoff(attempt) - time.Second))
-			if err := w.tick(f.ctx); err != nil {
-				t.Fatal(err)
-			}
-			at = at.Add(Backoff(attempt))
+			f.pass(w)
+			at = at.Add(Backoff(attempt) + time.Second)
 		} else if d.Status != store.DeliveryFailed {
 			t.Fatalf("not failed after %d attempts: %+v", attempt, d)
 		}

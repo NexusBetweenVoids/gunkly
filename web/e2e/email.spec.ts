@@ -50,8 +50,13 @@ test('open sign-up solves the proof of work in a worker, signs in at once, and t
 test('forgot password: the emailed link sets a new password, once', async ({ world }) => {
   const username = uniq('reset');
   const email = `${username}@example.test`;
+  const mark0 = mailMark();
   await world.admin.post('/admin/users', { username, email, password: PASSWORD, displayName: 'Reset Person' });
+  const verify = await nextMail(email, /Confirm your email address/, mark0);
   const page = await (await world.newContext()).newPage();
+  await page.goto(verify.link); // reset links go to a confirmed address only
+  await page.getByRole('button', { name: 'Only confirm the address' }).click();
+  await expect(page.getByText('Your email address is confirmed.')).toBeVisible();
   await page.goto('/signin');
   await page.getByRole('link', { name: 'Forgot password?' }).click();
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();

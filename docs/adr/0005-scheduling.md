@@ -10,6 +10,9 @@ Due-date math has many edge cases (overdue, early completion, month ends, DST). 
 
 - **Basis:** interval chores default to "from completion date"; calendar (RRULE subset) chores default to "from scheduled date". Changeable per chore.
 - **Overdue, from scheduled:** completing jumps to the next upcoming occurrence; no backlog of past-due occurrences.
+- **Snooze:** moves one occurrence. For a chore counted from the scheduled date the date the rule gave is kept (`chores.series_due`) and later dates are counted from it, so the rhythm (which week of every two, which month of every three) stays. A new schedule or due date clears it.
+- **Occurrence number:** `chores.occurrence` counts up each time the chore is done, moved or rescheduled. A completion can name the one it means, so two people cannot do one occurrence twice; the due date does not show it, as an early completion can lead to the same date.
+- **Undo of a skip:** the skip is remembered (`chores.skipped_from`) until the chore is completed, snoozed or rescheduled; it can be undone only until then.
 - **Early completion:** cancels pending reminders for the current cycle.
 - **Month ends:** monthly on 29, 30 or 31 clamps to the month's last day.
 - **DST:** a nonexistent local time shifts to the next valid time; an ambiguous time uses the first occurrence.

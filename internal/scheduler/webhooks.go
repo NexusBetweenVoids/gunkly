@@ -2,10 +2,17 @@ package scheduler
 
 import (
 	"context"
-	"sync"
+	"maps"
+	"slices"
+	"time"
 
 	"github.com/NexusBetweenVoids/gunkly/internal/store"
 	"github.com/NexusBetweenVoids/gunkly/internal/webhook"
+)
+
+const (
+	webhookSlots   = 16 // sent at the same time
+	webhookPerHook = 2  // of them to one webhook: a slow server leaves room for the others
 )
 
 // WebhookSender sends one signed webhook delivery (webhook.Sender).
@@ -37,14 +44,23 @@ func (w *Worker) sendWebhooks(ctx context.Context) {
 		return
 	}
 	sendCtx := context.WithoutCancel(ctx)
-	sem := make(chan struct{}, w.cfg.Concurrency)
-	var wg sync.WaitGroup
-	defer wg.Wait()
-	for range maxClaimRounds {
-		if ctx.Err() != nil {
-			return
+	busy := map[string]int{} // sends under way per webhook
+	n := 0
+	done := make(chan string, webhookSlots)
+	finished := func(hook string) {
+		n--
+		if busy[hook]--; busy[hook] == 0 {
+			delete(busy, hook)
 		}
-		ds, err := st.ClaimWebhookDeliveries(ctx, w.cfg.Now(), claimLease, claimBatch)
+	}
+	defer func() {
+		for n > 0 {
+			finished(<-done)
+		}
+	}()
+	for ctx.Err() == nil {
+		// Each send that ends makes room for the next one: no webhook waits for another.
+		ds, err := st.ClaimWebhookDeliveries(ctx, w.cfg.Now(), claimLease, webhookSlots-n, webhookPerHook, slices.Collect(maps.Keys(busy))...)
 		if err != nil {
 			if ctx.Err() == nil {
 				w.log.Error("scheduler: claim webhook deliveries", "err", err)
@@ -52,17 +68,23 @@ func (w *Worker) sendWebhooks(ctx context.Context) {
 			return
 		}
 		for _, d := range ds {
-			sem <- struct{}{}
-			wg.Add(1)
+			n++
+			busy[d.WebhookID]++
 			go func() {
-				defer func() { <-sem; wg.Done() }()
+				defer func() { done <- d.WebhookID }()
 				w.deliverWebhook(sendCtx, d)
 			}()
 		}
-		if len(ds) < claimBatch {
+		if n == 0 {
 			return
 		}
-		wg.Wait()
+		for wait := true; wait; wait = n == webhookSlots {
+			select {
+			case hook := <-done:
+				finished(hook)
+			case <-time.After(w.cfg.Tick): // something new may be due meanwhile
+			}
+		}
 	}
 }
 

@@ -5,7 +5,7 @@
   import RecoveryCodes from '../components/RecoveryCodes.svelte';
   import { api } from '../lib/api';
   import { failure } from '../lib/errors';
-  import { t } from '../lib/i18n';
+  import { t, useLanguage } from '../lib/i18n';
   import { pageTitle } from '../lib/page';
   import { navigate } from '../lib/router.svelte';
   import { adopt, announceAccountChange, app, refreshMe } from '../lib/session.svelte';
@@ -44,7 +44,7 @@
     try {
       const r = await api<{ verified: boolean; recoveryCodes?: string[]; session?: SessionView }>('POST', '/account/email/verify', { token, signIn });
       codes = r.recoveryCodes ?? [];
-      if (r.session) await adopt(r.session);
+      if (r.session) await adopt(r.session, true); // stay: the recovery codes are only on this page
       phase = 'done';
       announceAccountChange(); // other open tabs drop their "confirm your email" banner
       if (app.user) await refreshMe().catch(() => {});
@@ -59,7 +59,10 @@
   if (token) void start();
 
   // Signed in: on to the welcome flow when there is no household yet, else Home.
-  const next = () => navigate(app.households.length ? '/' : '/welcome', true);
+  const next = () => {
+    navigate(app.households.length ? '/' : '/welcome', true);
+    if (app.user) useLanguage(app.user.locale);
+  };
 </script>
 
 <section class="card narrow stack auth">

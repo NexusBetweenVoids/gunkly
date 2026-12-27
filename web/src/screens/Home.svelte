@@ -48,10 +48,11 @@
   const base = $derived(`/households/${hh}`);
   const areasOn = $derived(!!currentHousehold()?.areasEnabled);
 
+  let loads = 0;
   async function load(): Promise<void> {
     err = '';
-    const [arch, of] = [archived, hh];
-    const late = () => of !== hh || arch !== archived; // the household or list was switched meanwhile
+    const [arch, of, v, n] = [archived, hh, changes, ++loads];
+    const late = () => n !== loads || of !== hh || arch !== archived; // loaded again (after an undo), or the household or list was switched
     try {
       const q = arch ? '?archived=1' : '';
       const [c, a, m] = await Promise.all([
@@ -60,10 +61,11 @@
         api<Member[]>('GET', `${base}/members`),
       ]);
       if (late()) return;
+      if (v !== changes) return void (await load()); // a chore was done meanwhile: this answer is from before
       // Whether Mine is offered is decided on the active list only, so the toggle (and the Archived box beside
       // it) stays put while archived chores are shown, and the choice carries over between the two lists.
       if (!arch) mineUseful = m.length > 1 && c.some((x) => x.assignees.length) && c.some((x) => !mineOk(x)); // alone, every chore is yours anyway
-      [chores, areas, members] = [c, a, m];
+      [chores, areas, members] = [c.filter((x) => !completing.has(x.id)), a, m];
     } catch (x) {
       if (late()) return;
       err = failure(x).message;
@@ -78,6 +80,7 @@
     void hh;
     mine = remembered(hh);
     mineUseful = false;
+    [area, areas] = ['', []];
     [chores, loaded] = [[], false]; // not the last household's, also when loading fails
   });
   // "Mine": chores assigned to me (unassigned ones are not). For a chore that takes turns, only while it is my turn.
@@ -115,26 +118,35 @@
   const scoped = $derived(showMine ? chores.filter(mineOk) : chores);
   const visible = $derived(scoped.filter((c) => (!areasOn || !area || c.areaId === area) && matches(c)));
   const rest = $derived(visible.filter((c) => !groups.some((g) => g.id === c.status)));
-  const swap = (c: Chore) => (chores = chores.map((x) => (x.id === c.id ? c : x)));
 
+  // Chores being marked done stay off the list until the answer is in, also when it loads again meanwhile.
+  const completing = new Set<string>();
+  let changes = 0;
+  const others = (id: string) => chores.filter((x) => x.id !== id);
   async function done(c: Chore): Promise<void> {
+    if (completing.has(c.id)) return;
+    completing.add(c.id);
     doneErr = '';
     const of = hh;
     const i = chores.findIndex((x) => x.id === c.id);
-    chores = chores.filter((x) => x.id !== c.id); // optimistic
+    chores = others(c.id); // optimistic
     try {
-      const next = await completeChore(base, c, swap, (m) => (doneErr = m));
-      if (!archived && of === hh) chores = [...chores, next];
+      const next = await completeChore(base, c, (m) => (doneErr = m));
+      if (!archived && of === hh && !next.archivedAt) chores = [...others(c.id), next]; // a one-off chore is archived now
     } catch (x) {
       if (of !== hh) return;
-      chores = [...chores.slice(0, i), c, ...chores.slice(i)]; // roll back
+      const rest = others(c.id);
+      chores = [...rest.slice(0, i), c, ...rest.slice(i)]; // roll back
       doneErr = failure(x).message;
+    } finally {
+      completing.delete(c.id);
+      changes++;
     }
   }
 </script>
 
 <h1 {@attach pageTitle(() => t('home.title'))}>{t('home.title')}</h1>
-<p class="muted">{t('home.today', { date: formatDate(new Date(), { dateStyle: 'full', timeZone: currentHousehold()?.timezone }) })}</p>
+<p class="muted">{t('home.today', { date: formatDate(new Date(), { dateStyle: 'full', timeZone: app.user?.timeZone || currentHousehold()?.timezone }) })}</p>
 
 {#if !hh}
   <section class="card stack" aria-labelledby="h-welcome">

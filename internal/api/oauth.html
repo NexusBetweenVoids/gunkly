@@ -46,12 +46,12 @@
 {{end}}{{end}}{{if .Passkey}}<input type="hidden" name="passkey" id="oauth-passkey-answer" value="">
 <button type="button" id="oauth-passkey" hidden data-options="{{.Base}}/oauth/authorize/passkey" data-error="{{.PasskeyError}}">{{.PasskeyLabel}}</button>
 <p id="oauth-passkey-error" class="err" role="alert" hidden></p>
-{{end}}{{if .SSO}}<button type="submit" name="decision" value="sso" formnovalidate>{{.SSOLabel}}</button>
 {{end}}</fieldset>
 {{end}}<div class="buttons">
-<button type="submit" name="decision" value="allow" class="primary">{{.Allow}}</button>
+{{/* Allow comes first: Enter in a field presses the first submit button. */}}<button type="submit" name="decision" value="allow" class="primary">{{.Allow}}</button>
 <button type="submit" name="decision" value="deny" formnovalidate>{{.Deny}}</button>
-{{if .OfferEmail}}<button type="submit" name="decision" value="email_code">{{.EmailCodeBtn}}</button>
+{{if .SSO}}<button type="submit" name="decision" value="sso" formnovalidate>{{.SSOLabel}}</button>
+{{end}}{{if .OfferEmail}}<button type="submit" name="decision" value="email_code">{{.EmailCodeBtn}}</button>
 {{end}}</div>
 </form>
 {{end}}

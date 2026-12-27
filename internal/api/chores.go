@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -53,6 +54,8 @@ type choreView struct {
 	Kind               string     `json:"kind"`
 	Schedule           scheduleIO `json:"schedule"`
 	DueDate            string     `json:"dueDate"`
+	Occurrence         int64      `json:"occurrence"`
+	SeriesDue          string     `json:"seriesDue,omitempty"` // the date the fixed schedule gave, while snoozed
 	NextDue            *time.Time `json:"nextDue"`
 	Status             string     `json:"status"`
 	PausedUntil        *time.Time `json:"pausedUntil"`
@@ -89,8 +92,8 @@ func timePtr(t time.Time) *time.Time {
 	return &t
 }
 
-// defaultWeekStart is the first weekday (0 = Sunday) for locales where the
-// user has not chosen one.
+// defaultWeekStart is the first weekday (0 = Sunday) for users who have not chosen
+// one, by the browser's language (weekStart in web/src/lib/dates.ts does the same).
 func defaultWeekStart(locale string) int {
 	switch locale {
 	case "en-US", "en-CA", "ja", "ja-JP":
@@ -105,7 +108,7 @@ func (s *Server) newViewCtx(ctx context.Context, c *call, tz string, withMutes b
 		return viewCtx{}, err
 	}
 	now := s.now()
-	v := viewCtx{now: now, loc: loc, today: schedule.DateOf(now, personalZone(c, loc)), weekStart: defaultWeekStart(c.user.Locale), muted: map[string]bool{}}
+	v := viewCtx{now: now, loc: loc, today: schedule.DateOf(now, personalZone(c, loc)), weekStart: defaultWeekStart(cmp.Or(c.lang, c.user.Locale)), muted: map[string]bool{}}
 	if c.user.WeekStart != nil {
 		v.weekStart = *c.user.WeekStart
 	}
@@ -185,7 +188,7 @@ func (v viewCtx) view(c store.Chore) choreView {
 		NextDue: timePtr(c.NextDue), Status: dueStatus(c, v.now, v.today, v.weekStart),
 		PausedUntil: timePtr(c.PausedUntil), PausedIndefinitely: c.PausedIndefinitely, ArchivedAt: timePtr(c.ArchivedAt),
 		ReminderPreset: c.ReminderPreset, Assignees: c.Assignees, Rotation: c.Rotation, AdvanceOn: c.RotationAdvance, Muted: v.muted[c.ID], CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
-		Schedule: scheduleIO{Type: c.ScheduleType, Anchor: c.Anchor, FirstDue: c.FirstDue},
+		Schedule: scheduleIO{Type: c.ScheduleType, Anchor: c.Anchor, FirstDue: c.FirstDue}, Occurrence: c.Occurrence, SeriesDue: c.SeriesDue,
 	}
 	if out.Assignees == nil {
 		out.Assignees = []string{}
@@ -429,6 +432,9 @@ func (in choreInput) build(loc *time.Location, existing *store.Chore) (store.Cho
 	switch {
 	case existing != nil && existing.FirstDue == out.FirstDue && existing.Kind == out.Kind && !existing.NextDue.IsZero() && scheduleSame:
 		out.DueDate, out.NextDue = existing.DueDate, existing.NextDue
+	case existing != nil && existing.FirstDue == out.FirstDue && existing.Kind == store.KindRecurring && out.Kind == store.KindOneOff && !existing.NextDue.IsZero():
+		// It stops repeating: what is left is the occurrence due now, not the first one ever.
+		out.FirstDue, out.DueDate, out.NextDue = existing.DueDate, existing.DueDate, existing.NextDue
 	default:
 		due := first
 		if out.Kind == store.KindRecurring {

@@ -174,7 +174,7 @@ func TestPushDeliveredWhenGuardOff(t *testing.T) {
 		t.Fatalf("headers: %v", h)
 	}
 	m := dev.open(t, reqs[0].body)
-	if m.URL != "/chores/"+c.ID || !strings.Contains(m.Body, "Dishes") || m.Title == "" || strings.Contains(m.Body, "/done/") {
+	if m.URL != "/chores/"+c.ID+"?hh="+f.hid || !strings.Contains(m.Body, "Dishes") || m.Title == "" || strings.Contains(m.Body, "/done/") {
 		t.Fatalf("payload: %+v", m)
 	}
 	if got := f.deliveryStatuses(); len(got) != 1 || got[0] != "webpush:sent" {

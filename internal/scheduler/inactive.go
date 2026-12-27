@@ -20,7 +20,7 @@ type Mailer interface {
 const (
 	inactiveEvery   = 24 * time.Hour
 	inactivePage    = 200
-	inactiveBudget  = 500 // warnings per run; the rest wait for the next day
+	inactiveBudget  = 500 // warnings (also failed ones) per run; the rest wait for the next day
 	finalWarnLead   = store.MinInactiveGapDays * 24 * time.Hour
 	minWarnGap      = 12 * time.Hour // first and final warning are never sent in one run
 	warnSendTimeout = 30 * time.Second
@@ -31,7 +31,7 @@ const (
 // 30 days before the delete period ends and delete accounts that stayed away
 // since. Off unless the admin enabled it. Idempotent: the warnings are
 // recorded per user and cleared by signing in, so a restart or a second
-// instance repeats nothing; only the leader runs it (it is called from tick).
+// instance repeats nothing; only the leader runs it, beside the reminders (see senders).
 // Instance admins are never touched.
 func (w *Worker) inactive(ctx context.Context, now time.Time) {
 	st, err := w.cfg.Store.InstanceSettings(ctx)
@@ -58,6 +58,9 @@ func (w *Worker) inactive(ctx context.Context, now time.Time) {
 			return
 		}
 		for _, u := range page {
+			if ctx.Err() != nil {
+				return
+			}
 			after = u.ID
 			switch j.handle(ctx, u) {
 			case actionWarned:
@@ -164,10 +167,22 @@ func (j *inactiveJob) warn(ctx context.Context, u store.InactiveUser, final bool
 		delivered++
 	}
 	if mailerOn(w.cfg.Mailer) && u.Email != "" && u.EmailVerified {
+		unsent := func() {}
+		if w.cfg.TakeEmail != nil {
+			giveBack, ok := w.cfg.TakeEmail(ctx)
+			if !ok {
+				return actionNone // no room under the hourly cap: the next run warns
+			}
+			unsent = giveBack
+		}
 		sctx, cancel := context.WithTimeout(ctx, warnSendTimeout)
-		try(w.cfg.Mailer.Send(sctx, mail.Message{To: u.Email,
-			Subject: i18n.T(u.Locale, "mail.inactive_"+kind+".subject", p), Body: i18n.T(u.Locale, "mail.inactive_"+kind+".body", p)}), "email")
+		err := w.cfg.Mailer.Send(sctx, mail.Message{To: u.Email,
+			Subject: i18n.T(u.Locale, "mail.inactive_"+kind+".subject", p), Body: i18n.T(u.Locale, "mail.inactive_"+kind+".body", p)})
 		cancel()
+		if err != nil {
+			unsent()
+		}
+		try(err, "email")
 	}
 	chs, pushes, err := w.cfg.Store.WarningTargets(ctx, u.ID)
 	if err != nil {
@@ -205,6 +220,7 @@ func (j *inactiveJob) warn(ctx context.Context, u store.InactiveUser, final bool
 		}
 	}
 	if attempted > 0 && delivered == 0 {
+		j.budget-- // a server that does not answer must not cost 30 seconds for every account
 		return actionNone
 	}
 	if err := w.cfg.Store.MarkInactiveWarned(ctx, u.ID, final, j.now); err != nil {
