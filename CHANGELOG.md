@@ -4,6 +4,13 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-27
+
+Fixes from a full review of the app, some of them for security: updating is recommended. Before you do:
+
+- Gunkly now refuses to start with a few settings that never worked, such as `GUNKLY_SMTP_FROM=gunkly@localhost`, and says which one it is (see Changed).
+- An export file with a snoozed chore on a fixed schedule can only be imported into 0.18.1 or later.
+
 ### Changed
 
 - The first-load JavaScript budget is now 55 KB gzipped (was 50).
