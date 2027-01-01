@@ -4,6 +4,27 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [0.18.2] - 2027-01-02
+
+**This update is optional and not urgent for almost everyone.** It is a small maintenance release with updated dependencies: no new features, no database changes, and nothing to do before updating. If 0.18.1 works for you, you can wait for the next release.
+
+The one exception: update if you use an external PostgreSQL server with `sslmode=verify-ca` in `GUNKLY_DATABASE_URL` and have not set a root certificate. SQLite and the PostgreSQL setup from `compose.postgres.yml` are not affected.
+
+### Changed
+
+- PostgreSQL 14, which is past its end of life, is no longer supported by the database driver. `compose.postgres.yml` uses PostgreSQL 18.
+- Updated Shoutrrr (notifications) to 0.29.0, and Svelte and Vite (web app) to their latest patch versions.
+
+### Fixed
+
+- A notification that the service accepted is no longer reported as failed, and sent again, when the connection drops during the reply or the reply is very large. This applies to ntfy, Gotify, Matrix, Telegram and some others.
+- Screen readers get the names of the two-factor secret, its link and a new access token.
+
+### Security
+
+- Updated the PostgreSQL driver (pgx) to 5.14.1. With `sslmode=verify-ca` and no root certificate, it accepted a valid certificate for any host name, so someone on the network path could pose as the database server ([GHSA-w722-7wvf-5whx](https://github.com/jackc/pgx/security/advisories/GHSA-w722-7wvf-5whx)). It now checks the host name too, so a connection whose host name does not match the certificate fails; set `sslrootcert` to keep the old behaviour. The other vulnerabilities fixed in pgx are in features that Gunkly does not use.
+- Errors from notification services no longer repeat credentials that the service sent back.
+
 ## [0.18.1] - 2026-12-27
 
 Fixes from a full review of the app, some of them for security: updating is recommended. Before you do:
