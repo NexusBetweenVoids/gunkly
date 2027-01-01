@@ -43,11 +43,20 @@ export class Api {
     return decodeURIComponent(c?.value ?? '');
   }
   async call<T = unknown>(method: string, path: string, data?: unknown, status?: number): Promise<T> {
-    const res = await this.ctx.fetch(`/api/v1${path}`, {
-      method,
-      data,
-      headers: method === 'GET' ? {} : { 'X-CSRF-Token': await this.csrf() },
-    });
+    const send = async () =>
+      this.ctx.fetch(`/api/v1${path}`, {
+        method,
+        data,
+        headers: method === 'GET' ? {} : { 'X-CSRF-Token': await this.csrf() },
+      });
+    let res = await send();
+    // Every test acts as the same admin, so a fast run can spend that user's write budget: wait as told.
+    for (let i = 0; i < 4 && res.status() === 429 && status !== 429; i++) {
+      const wait = Number(res.headers()['retry-after'] ?? 1);
+      if (wait > 10) break; // not the write budget: fail with the answer
+      await new Promise((r) => setTimeout(r, wait * 1000));
+      res = await send();
+    }
     if (status ? res.status() !== status : !res.ok()) {
       throw new Error(`${method} ${path} -> ${res.status()} ${await res.text()}`);
     }
