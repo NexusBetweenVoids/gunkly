@@ -97,9 +97,9 @@
       </div>
       <div class="stack-sm">
         <p class="label" id="totp-secret">{t('totp.secret')}</p>
-        <p class="mono" aria-labelledby="totp-secret">{setup.secret.replace(/(.{4})(?=.)/g, '$1 ')}</p>
+        <p class="mono" role="group" aria-labelledby="totp-secret">{setup.secret.replace(/(.{4})(?=.)/g, '$1 ')}</p>
         <p class="label" id="totp-uri">{t('totp.uri')}</p>
-        <p class="mono" aria-labelledby="totp-uri">{setup.uri}</p>
+        <p class="mono" role="group" aria-labelledby="totp-uri">{setup.uri}</p>
         <div class="row">
           <Button variant="quiet" onclick={() => copyText(setup!.secret)}>{t('totp.copySecret')}</Button>
           <Button variant="quiet" onclick={() => copyText(setup!.uri)}>{t('totp.copyUri')}</Button>
