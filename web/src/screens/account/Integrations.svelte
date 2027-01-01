@@ -152,7 +152,7 @@
 <Dialog open={creating} title={secret ? t('tokens.createdTitle') : t('tokens.create')} onclose={close}>
   {#if secret}
     <div class="stack">
-      <p class="mono" aria-label={t('tokens.secretLabel')}>{secret}</p>
+      <p class="mono" role="group" aria-label={t('tokens.secretLabel')}>{secret}</p>
       <p>{t('tokens.once')}</p>
       {#if forHA}
         <dl class="facts">
